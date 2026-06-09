@@ -1,0 +1,25 @@
+[ {
+  "role" : "user",
+  "content" : "Analyze my habit patterns and tell me where I can improve",
+  "timestamp" : "2026-06-05T18:03:43"
+}, {
+  "role" : "assistant",
+  "content" : "AI is temporarily unavailable. Please try again.",
+  "timestamp" : "2026-06-05T18:03:44"
+}, {
+  "role" : "user",
+  "content" : "What are 3 actionable tips to improve my sleep and exercise consistency?",
+  "timestamp" : "2026-06-05T18:03:44"
+}, {
+  "role" : "assistant",
+  "content" : "AI is temporarily unavailable. Please try again.",
+  "timestamp" : "2026-06-05T18:03:45"
+}, {
+  "role" : "user",
+  "content" : "Give me a motivational message and a weekly plan to stay consistent",
+  "timestamp" : "2026-06-05T18:03:51"
+}, {
+  "role" : "assistant",
+  "content" : "AI is temporarily unavailable. Please try again.",
+  "timestamp" : "2026-06-05T18:03:51"
+} ]

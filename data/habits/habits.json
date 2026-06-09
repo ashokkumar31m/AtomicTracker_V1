@@ -1,0 +1,10 @@
+[ {
+  "id" : 1,
+  "name" : "Daily wake up",
+  "category" : "Mind",
+  "targetDaysPerWeek" : 7,
+  "done" : true,
+  "streak" : 1,
+  "createdAt" : "2026-06-05",
+  "lastCompletedDate" : "2026-06-05"
+} ]

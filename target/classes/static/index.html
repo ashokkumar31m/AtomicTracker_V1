@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Atomic Tracker</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f4f0;color:#1a1a1a;min-height:100vh}
+:root{--purple:#7F77DD;--teal:#1D9E75;--coral:#D85A30;--amber:#BA7517;--blue:#378ADD;--green:#639922;--red:#E24B4A;--card:#fff;--border:#e0ddd5;--text2:#6b6b67;--bg2:#f1efe8}
+nav{background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:0;padding:0 1rem;position:sticky;top:0;z-index:100}
+.logo{font-size:18px;font-weight:600;color:var(--purple);padding:1rem 1rem 1rem 0;margin-right:1rem;border-right:1px solid var(--border)}
+.nav-btn{background:none;border:none;padding:.75rem .9rem;cursor:pointer;color:var(--text2);font-size:13px;display:flex;align-items:center;gap:6px;border-bottom:2px solid transparent;transition:.2s}
+.nav-btn:hover{color:#1a1a1a}
+.nav-btn.active{color:var(--purple);border-bottom-color:var(--purple)}
+.page{display:none;padding:1.5rem;max-width:900px;margin:0 auto}
+.page.active{display:block}
+h2{font-size:20px;font-weight:600;margin-bottom:1.25rem}
+h3{font-size:15px;font-weight:500;margin-bottom:.75rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:1.25rem}
+.metric{background:var(--bg2);border-radius:8px;padding:1rem;text-align:center}
+.metric .val{font-size:26px;font-weight:600}
+.metric .lbl{font-size:12px;color:var(--text2);margin-top:2px}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:3px 8px;border-radius:20px}
+.badge.green{background:#eaf3de;color:#3B6D11}
+.badge.red{background:#fcebeb;color:#A32D2D}
+.badge.amber{background:#faeeda;color:#854F0B}
+.badge.purple{background:#eeedfe;color:#3C3489}
+.btn{background:#fff;border:1px solid #ccc;border-radius:8px;padding:.5rem 1rem;cursor:pointer;font-size:13px;font-weight:500;transition:.15s}
+.btn:hover{background:#f5f4f0}
+.btn.primary{background:var(--purple);color:#fff;border-color:var(--purple)}
+.btn.primary:hover{background:#6b63c7}
+.btn.small{padding:.3rem .7rem;font-size:12px}
+.btn.danger{background:#fcebeb;color:#A32D2D;border-color:#f7c1c1}
+input[type=text],input[type=number],select,textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:.5rem .75rem;font-size:14px;background:#fff;color:#1a1a1a;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--purple)}
+label{font-size:13px;color:var(--text2);display:block;margin-bottom:4px}
+.form-row{margin-bottom:1rem}
+.progress-bar{height:8px;background:#e0ddd5;border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;border-radius:4px;transition:.4s}
+.habit-row{display:flex;align-items:center;gap:.75rem;padding:.75rem;border:1px solid var(--border);border-radius:10px;background:#fff;margin-bottom:.6rem}
+.habit-check{width:22px;height:22px;border-radius:6px;border:2px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:.15s}
+.habit-check.done{background:var(--teal);border-color:var(--teal);color:#fff}
+.streak{font-size:12px;color:var(--amber);font-weight:600}
+.section-sep{border:none;border-top:1px solid var(--border);margin:1.25rem 0}
+.ai-bubble{background:var(--bg2);border-radius:12px;padding:1rem;font-size:14px;line-height:1.7;color:#333;margin-bottom:.75rem}
+.ai-bubble.user{background:#eeedfe;text-align:right}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--bg2);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:12px;cursor:pointer;margin:3px}
+.chip:hover{background:#e0ddd5}
+.tab-bar{display:flex;gap:.5rem;margin-bottom:1.25rem}
+.tab{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:.4rem .9rem;font-size:13px;cursor:pointer}
+.tab.active{background:var(--purple);color:#fff;border-color:var(--purple)}
+.chart-wrap{position:relative;width:100%;height:220px}
+#toast{position:fixed;bottom:1.5rem;right:1.5rem;background:#333;color:#fff;padding:.6rem 1.2rem;border-radius:8px;font-size:13px;display:none;z-index:999}
+.health-row{display:flex;align-items:center;gap:.75rem;padding:.75rem 1rem;border:1px solid var(--border);border-radius:10px;background:#fff;margin-bottom:.6rem}
+.health-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.goal-card{border:1px solid var(--border);border-radius:10px;padding:1rem;background:#fff;margin-bottom:.75rem}
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo"><i class="ti ti-atom"></i> Atomic</div>
+  <button class="nav-btn active" onclick="go('dashboard')"><i class="ti ti-layout-dashboard"></i> Dashboard</button>
+  <button class="nav-btn" onclick="go('habits')"><i class="ti ti-check"></i> Habits</button>
+  <button class="nav-btn" onclick="go('health')"><i class="ti ti-heart-rate-monitor"></i> Health</button>
+  <button class="nav-btn" onclick="go('goals')"><i class="ti ti-target"></i> Goals</button>
+  <button class="nav-btn" onclick="go('ai')"><i class="ti ti-robot"></i> AI Coach</button>
+</nav>
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <h2><i class="ti ti-layout-dashboard"></i> Dashboard</h2>
+  <div class="grid4" style="margin-bottom:1rem">
+    <div class="metric"><div class="val" style="color:var(--teal)" id="d-streak">—</div><div class="lbl">Day Streak</div></div>
+    <div class="metric"><div class="val" style="color:var(--purple)" id="d-today">—</div><div class="lbl">Today's Habits</div></div>
+    <div class="metric"><div class="val" style="color:var(--amber)" id="d-health">—</div><div class="lbl">Health Score</div></div>
+    <div class="metric"><div class="val" style="color:var(--green)" id="d-improve">—</div><div class="lbl">vs Last Week</div></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+        <h3>Weekly habit completion</h3>
+        <span class="badge green"><i class="ti ti-trending-up"></i> Live</span>
+      </div>
+      <div class="chart-wrap"><canvas id="weekChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+        <h3>Expected vs actual</h3>
+        <div class="tab-bar" style="margin:0">
+          <div class="tab active" onclick="switchEA('week',this)">Week</div>
+          <div class="tab" onclick="switchEA('month',this)">Month</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="eaChart"></canvas></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:1rem">
+    <h3>Monthly improvement overview</h3>
+    <div class="chart-wrap" style="height:180px"><canvas id="monthChart"></canvas></div>
+  </div>
+</div>
+
+<!-- HABITS -->
+<div class="page" id="page-habits">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">
+    <h2><i class="ti ti-check"></i> Daily Habits</h2>
+    <button class="btn primary" onclick="showAddHabit()"><i class="ti ti-plus"></i> Add habit</button>
+  </div>
+  <div class="card" style="margin-bottom:1rem">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+      <span style="font-size:14px;color:var(--text2)">Today — <span id="today-date"></span></span>
+      <span id="habit-summary" class="badge purple">0/0 done</span>
+    </div>
+    <div id="habit-list"></div>
+    <div id="no-habits" style="text-align:center;color:var(--text2);font-size:13px;padding:1.5rem 0;display:none">No habits yet. Add your first habit!</div>
+  </div>
+  <div class="card" id="add-habit-card" style="display:none">
+    <h3>New habit</h3>
+    <div class="form-row"><label>Habit name</label><input type="text" id="h-name" placeholder="e.g. Morning meditation"/></div>
+    <div class="grid2">
+      <div class="form-row"><label>Category</label>
+        <select id="h-cat"><option>Mind</option><option>Body</option><option>Learning</option><option>Social</option><option>Productivity</option></select>
+      </div>
+      <div class="form-row"><label>Target (days/week)</label><input type="number" id="h-target" value="7" min="1" max="7"/></div>
+    </div>
+    <div style="display:flex;gap:.5rem">
+      <button class="btn primary" onclick="addHabit()">Save habit</button>
+      <button class="btn" onclick="hideAddHabit()">Cancel</button>
+    </div>
+  </div>
+  <div class="card" style="margin-top:1rem">
+    <h3>This week's completion</h3>
+    <div class="chart-wrap" style="height:180px"><canvas id="habitWeekChart"></canvas></div>
+  </div>
+</div>
+
+<!-- HEALTH -->
+<div class="page" id="page-health">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">
+    <h2><i class="ti ti-heart-rate-monitor"></i> Health Tracker</h2>
+    <span style="font-size:13px;color:var(--text2)">Log today's metrics</span>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Today's log</h3>
+      <div class="health-row">
+        <div class="health-icon" style="background:#e1f5ee"><i class="ti ti-droplet" style="color:var(--teal)"></i></div>
+        <div style="flex:1"><div style="font-size:13px;font-weight:500">Hydration</div><div style="font-size:12px;color:var(--text2)">Goal: 8 glasses</div></div>
+        <div style="display:flex;align-items:center;gap:.4rem">
+          <button class="btn small" onclick="adj('water',-1)">-</button>
+          <span id="water-val" style="font-weight:600;min-width:20px;text-align:center">0</span>
+          <button class="btn small" onclick="adj('water',1)">+</button>
+        </div>
+      </div>
+      <div class="health-row">
+        <div class="health-icon" style="background:#faeeda"><i class="ti ti-moon" style="color:var(--amber)"></i></div>
+        <div style="flex:1"><div style="font-size:13px;font-weight:500">Sleep</div><div style="font-size:12px;color:var(--text2)">Goal: 8 hours</div></div>
+        <div style="display:flex;align-items:center;gap:.4rem">
+          <button class="btn small" onclick="adj('sleep',-0.5)">-</button>
+          <span id="sleep-val" style="font-weight:600;min-width:30px;text-align:center">0h</span>
+          <button class="btn small" onclick="adj('sleep',0.5)">+</button>
+        </div>
+      </div>
+      <div class="health-row">
+        <div class="health-icon" style="background:#eeedfe"><i class="ti ti-run" style="color:var(--purple)"></i></div>
+        <div style="flex:1"><div style="font-size:13px;font-weight:500">Exercise</div><div style="font-size:12px;color:var(--text2)">Goal: 30 min</div></div>
+        <div style="display:flex;align-items:center;gap:.4rem">
+          <button class="btn small" onclick="adj('exercise',-10)">-</button>
+          <span id="exercise-val" style="font-weight:600;min-width:34px;text-align:center">0m</span>
+          <button class="btn small" onclick="adj('exercise',10)">+</button>
+        </div>
+      </div>
+      <div class="health-row">
+        <div class="health-icon" style="background:#eaf3de"><i class="ti ti-salad" style="color:var(--green)"></i></div>
+        <div style="flex:1"><div style="font-size:13px;font-weight:500">Diet quality</div><div style="font-size:12px;color:var(--text2)">Rate 1–10</div></div>
+        <div style="display:flex;align-items:center;gap:.4rem">
+          <button class="btn small" onclick="adj('diet',-1)">-</button>
+          <span id="diet-val" style="font-weight:600;min-width:20px;text-align:center">0</span>
+          <button class="btn small" onclick="adj('diet',1)">+</button>
+        </div>
+      </div>
+      <button class="btn primary" style="width:100%;margin-top:.75rem" onclick="saveHealth()"><i class="ti ti-device-floppy"></i> Save today's log</button>
+    </div>
+    <div class="card">
+      <h3>Health score</h3>
+      <div style="text-align:center;padding:1rem 0">
+        <div style="font-size:52px;font-weight:700;color:var(--teal)" id="health-score">0</div>
+        <div style="color:var(--text2);font-size:13px">out of 100</div>
+      </div>
+      <hr class="section-sep"/>
+      <div style="margin-bottom:.5rem"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>Hydration</span><span id="water-pct">0%</span></div><div class="progress-bar"><div class="progress-fill" id="water-bar" style="width:0%;background:var(--teal)"></div></div></div>
+      <div style="margin-bottom:.5rem"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>Sleep</span><span id="sleep-pct">0%</span></div><div class="progress-bar"><div class="progress-fill" id="sleep-bar" style="width:0%;background:var(--amber)"></div></div></div>
+      <div style="margin-bottom:.5rem"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>Exercise</span><span id="exercise-pct">0%</span></div><div class="progress-bar"><div class="progress-fill" id="exercise-bar" style="width:0%;background:var(--purple)"></div></div></div>
+      <div><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span>Diet</span><span id="diet-pct">0%</span></div><div class="progress-bar"><div class="progress-fill" id="diet-bar" style="width:0%;background:var(--green)"></div></div></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:1rem">
+    <h3>7-day health trends</h3>
+    <div class="chart-wrap"><canvas id="healthChart"></canvas></div>
+  </div>
+</div>
+
+<!-- GOALS -->
+<div class="page" id="page-goals">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem">
+    <h2><i class="ti ti-target"></i> Goal Setting</h2>
+    <button class="btn primary" onclick="showAddGoal()"><i class="ti ti-plus"></i> New goal</button>
+  </div>
+  <div id="add-goal-card" class="card" style="display:none;margin-bottom:1rem">
+    <h3 style="margin-bottom:1rem">Create a goal</h3>
+    <div class="grid2">
+      <div class="form-row"><label>Goal title</label><input type="text" id="g-title" placeholder="e.g. Lose weight, Read more"/></div>
+      <div class="form-row"><label>Category</label><select id="g-cat"><option>Health</option><option>Fitness</option><option>Learning</option><option>Mental</option><option>Productivity</option></select></div>
+    </div>
+    <div class="grid2">
+      <div class="form-row"><label>Current level (0–100)</label><input type="number" id="g-current" min="0" max="100" placeholder="e.g. 30"/></div>
+      <div class="form-row"><label>Expected level (0–100)</label><input type="number" id="g-expected" min="0" max="100" placeholder="e.g. 80"/></div>
+    </div>
+    <div class="form-row">
+      <label style="margin-bottom:6px">Link existing habits</label>
+      <div id="g-habit-checkboxes" style="display:flex;flex-wrap:wrap;gap:.4rem;padding:.5rem;border:1px solid var(--border);border-radius:8px;min-height:36px;background:#fafaf8"></div>
+    </div>
+    <div style="display:flex;gap:.5rem">
+      <button class="btn primary" onclick="addGoal()"><i class="ti ti-check"></i> Save goal</button>
+      <button class="btn" onclick="hideAddGoal()">Cancel</button>
+    </div>
+  </div>
+  <div id="goal-list"></div>
+  <div id="no-goals" style="text-align:center;color:var(--text2);padding:2rem;font-size:13px">No goals yet. Create your first goal!</div>
+  <div id="goal-detail-panel" style="display:none" class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+      <h3 id="gdp-title">Goal Progress</h3>
+      <button class="btn small" onclick="closeGoalDetail()"><i class="ti ti-x"></i> Close</button>
+    </div>
+    <div id="gdp-content"></div>
+  </div>
+</div>
+
+<!-- AI COACH -->
+<div class="page" id="page-ai">
+  <h2><i class="ti ti-robot"></i> AI Coach</h2>
+  <div class="card" style="margin-bottom:1rem">
+    <h3>Quick prompts</h3>
+    <div style="margin-top:.5rem">
+      <span class="chip" onclick="askAI('Analyze my habit patterns and tell me where I can improve')"><i class="ti ti-chart-bar"></i> Analyze my progress</span>
+      <span class="chip" onclick="askAI('What are 3 actionable tips to improve my sleep and exercise consistency?')"><i class="ti ti-bulb"></i> Improvement tips</span>
+      <span class="chip" onclick="askAI('Compare my expected vs actual progress this week and give feedback')"><i class="ti ti-arrows-exchange"></i> Expected vs actual</span>
+      <span class="chip" onclick="askAI('What habits should I focus on to improve my overall health score?')"><i class="ti ti-heart"></i> Health suggestions</span>
+      <span class="chip" onclick="askAI('Give me a motivational message and a weekly plan to stay consistent')"><i class="ti ti-calendar"></i> Weekly plan</span>
+    </div>
+  </div>
+  <div class="card">
+    <div id="chat-box" style="min-height:180px;max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:.6rem;margin-bottom:.75rem">
+      <div class="ai-bubble"><b>AI Coach</b><br/>Hi! I'm your Atomic Tracker AI Coach. I have full visibility into your habits, health metrics, and goals. Ask me anything or try a quick prompt above!</div>
+    </div>
+    <div style="display:flex;gap:.5rem">
+      <input type="text" id="ai-input" placeholder="Ask your AI coach..." onkeydown="if(event.key==='Enter')sendAI()"/>
+      <button class="btn primary" onclick="sendAI()" style="white-space:nowrap"><i class="ti ti-send"></i> Send</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── State ──────────────────────────────────────────────────────────────────
+let habits = [];
+let health = { water: 0, sleep: 0, exercise: 0, diet: 0 };
+const healthGoals = { water: 8, sleep: 8, exercise: 30, diet: 10 };
+
+// ─── Navigation ─────────────────────────────────────────────────────────────
+function go(p) {
+  document.querySelectorAll('.page').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(x => x.classList.remove('active'));
+  document.getElementById('page-' + p).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    if (b.getAttribute('onclick').includes("'" + p + "'")) b.classList.add('active');
+  });
+  if (p === 'habits')    loadHabits();
+  if (p === 'health')    loadHealth();
+  if (p === 'goals')     loadGoals();
+  if (p === 'dashboard') loadDashboard();
+}
+
+document.getElementById('today-date').textContent =
+  new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+
+// ─── API helpers ─────────────────────────────────────────────────────────────
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch('/api' + path, opts);
+  if (!res.ok && res.status !== 204) {
+    const err = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(err.error || res.statusText);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+// ─── Dashboard ───────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const s = await api('/dashboard');
+    document.getElementById('d-streak').textContent  = s.dayStreak;
+    document.getElementById('d-today').textContent   = s.habitsDoneToday + '/' + s.habitsTotal;
+    document.getElementById('d-health').textContent  = s.healthScore + '%';
+    document.getElementById('d-improve').textContent = (s.weeklyImprovementPct >= 0 ? '+' : '') + s.weeklyImprovementPct + '%';
+    // s.weeklyCompletion  = [{label:'Mon', completionPct:80}, ...]
+    // s.monthlyCompletion = [{label:'W1',  completionPct:65}, ...]
+    updateWeekChart(s.weeklyCompletion, s.monthlyCompletion);
+  } catch (e) { console.error(e); }
+}
+
+// ─── Habits ──────────────────────────────────────────────────────────────────
+async function loadHabits() {
+  habits = await api('/habits');
+  renderHabits();
+}
+
+function renderHabits() {
+  const list = document.getElementById('habit-list');
+  const none = document.getElementById('no-habits');
+  if (!habits.length) { list.innerHTML = ''; none.style.display = 'block'; return; }
+  none.style.display = 'none';
+  list.innerHTML = habits.map(h => `
+    <div class="habit-row">
+      <div class="habit-check ${h.done ? 'done' : ''}" onclick="toggleHabit(${h.id})">
+        ${h.done ? '<i class="ti ti-check" style="font-size:13px"></i>' : ''}
+      </div>
+      <div style="flex:1">
+        <div style="font-size:14px;font-weight:500;${h.done ? 'text-decoration:line-through;color:var(--text2)' : ''}">${h.name}</div>
+        <div style="font-size:12px;color:var(--text2)">${h.category} · ${h.targetDaysPerWeek}x/week</div>
+      </div>
+      <span class="streak"><i class="ti ti-flame"></i> ${h.streak}</span>
+      <button class="btn small danger" onclick="deleteHabit(${h.id})"><i class="ti ti-trash"></i></button>
+    </div>`).join('');
+  const done = habits.filter(h => h.done).length;
+  document.getElementById('habit-summary').textContent = `${done}/${habits.length} done`;
+  updateHabitChart();
+}
+
+async function toggleHabit(id) {
+  try {
+    const updated = await api('/habits/' + id + '/toggle', 'POST');
+    habits = habits.map(h => h.id === id ? updated : h);
+    renderHabits();
+    toast(updated.done ? 'Habit completed! 🔥' : 'Habit unchecked');
+  } catch (e) { toast('Error: ' + e.message); }
+}
+
+async function deleteHabit(id) {
+  try { await api('/habits/' + id, 'DELETE'); habits = habits.filter(h => h.id !== id); renderHabits(); toast('Habit deleted'); }
+  catch (e) { toast('Error: ' + e.message); }
+}
+
+function showAddHabit() { document.getElementById('add-habit-card').style.display = 'block'; }
+function hideAddHabit() { document.getElementById('add-habit-card').style.display = 'none'; }
+
+async function addHabit() {
+  const name = document.getElementById('h-name').value.trim();
+  if (!name) { toast('Enter a habit name'); return; }
+  try {
+    const h = await api('/habits', 'POST', {
+      name, category: document.getElementById('h-cat').value,
+      targetDaysPerWeek: +document.getElementById('h-target').value
+    });
+    habits.push(h);
+    document.getElementById('h-name').value = '';
+    hideAddHabit(); renderHabits(); toast('Habit added!');
+  } catch (e) { toast('Error: ' + e.message); }
+}
+
+// ─── Health ──────────────────────────────────────────────────────────────────
+async function loadHealth() {
+  try {
+    const log = await api('/health/today');
+    health = { water: log.water, sleep: log.sleep, exercise: log.exercise, diet: log.diet };
+    refreshHealthUI();
+    loadHealthTrend();
+  } catch (e) { console.error(e); }
+}
+
+function adj(metric, delta) {
+  if (metric === 'sleep') health[metric] = Math.max(0, Math.round((health[metric] + delta) * 10) / 10);
+  else health[metric] = Math.max(0, health[metric] + delta);
+  refreshHealthUI();
+}
+
+function refreshHealthUI() {
+  document.getElementById('water-val').textContent    = health.water;
+  document.getElementById('sleep-val').textContent    = health.sleep + 'h';
+  document.getElementById('exercise-val').textContent = health.exercise + 'm';
+  document.getElementById('diet-val').textContent     = health.diet;
+  const pcts = {
+    water:    Math.min(100, Math.round(health.water    / healthGoals.water    * 100)),
+    sleep:    Math.min(100, Math.round(health.sleep    / healthGoals.sleep    * 100)),
+    exercise: Math.min(100, Math.round(health.exercise / healthGoals.exercise * 100)),
+    diet:     Math.min(100, Math.round(health.diet     / healthGoals.diet     * 100)),
+  };
+  const score = Math.round((pcts.water + pcts.sleep + pcts.exercise + pcts.diet) / 4);
+  document.getElementById('health-score').textContent = score;
+  for (const k of Object.keys(pcts)) {
+    document.getElementById(k + '-pct').textContent = pcts[k] + '%';
+    document.getElementById(k + '-bar').style.width = pcts[k] + '%';
+  }
+}
+
+async function saveHealth() {
+  try {
+    await api('/health/today', 'PUT', health);
+    toast('Health log saved!');
+  } catch (e) { toast('Error: ' + e.message); }
+}
+
+async function loadHealthTrend() {
+  try {
+    const logs = await api('/health/recent?days=7');
+    const labels = logs.map(l => l.date).reverse();
+    const water   = logs.map(l => Math.round(l.water   / 8  * 100)).reverse();
+    const sleep   = logs.map(l => Math.round(l.sleep   / 8  * 100)).reverse();
+    const exercise= logs.map(l => Math.round(l.exercise/ 30 * 100)).reverse();
+    if (healthChart) healthChart.destroy();
+    healthChart = new Chart(document.getElementById('healthChart').getContext('2d'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Hydration', data: water,    borderColor: '#1D9E75', tension: .3, pointRadius: 3 },
+          { label: 'Sleep',     data: sleep,    borderColor: '#BA7517', tension: .3, pointRadius: 3 },
+          { label: 'Exercise',  data: exercise, borderColor: '#7F77DD', tension: .3, pointRadius: 3 },
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+        scales: { y: { max: 110, ticks: { callback: v => v + '%' } } } }
+    });
+  } catch (e) { console.error(e); }
+}
+
+// ─── Goals ───────────────────────────────────────────────────────────────────
+let goals = [];
+
+async function loadGoals() {
+  goals = await api('/goals');
+  renderGoals();
+}
+
+function renderGoals() {
+  const list = document.getElementById('goal-list');
+  const none = document.getElementById('no-goals');
+  if (!goals.length) { list.innerHTML = ''; none.style.display = 'block'; return; }
+  none.style.display = 'none';
+  list.innerHTML = goals.map(g => {
+    const range  = g.expectedLevel - g.currentLevel;
+    const gained = g.progress - g.currentLevel;
+    const pct    = range > 0 ? Math.min(100, Math.max(0, Math.round(gained / range * 100))) : 100;
+    const color  = pct >= 75 ? 'var(--teal)' : pct >= 40 ? 'var(--amber)' : 'var(--red)';
+    const linked = g.linkedHabitIds.map(id => habits.find(h => h.id === id)).filter(Boolean);
+    const doneCnt = linked.filter(h => h.done).length;
+    const missedPenalty = linked.length ? (linked.length - doneCnt) * 2 : 0;
+    const adjPct = Math.max(0, pct - missedPenalty);
+    return `<div class="goal-card">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:.75rem">
+        <div>
+          <div style="font-weight:600;font-size:15px">${g.title}</div>
+          <div style="font-size:12px;color:var(--text2)">${g.category} · Started ${g.createdAt}</div>
+        </div>
+        <div style="display:flex;gap:.4rem">
+          <button class="btn small" onclick="openGoalDetail(${g.id})"><i class="ti ti-chart-line"></i> Track</button>
+          <button class="btn small danger" onclick="deleteGoal(${g.id})"><i class="ti ti-trash"></i></button>
+        </div>
+      </div>
+      <div style="margin-bottom:.5rem">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+          <span>Progress toward goal</span>
+          <span style="font-weight:600;color:${color}">${adjPct}%</span>
+        </div>
+        <div class="progress-bar" style="height:10px"><div class="progress-fill" style="width:${adjPct}%;background:${color}"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-top:3px">
+          <span>Start: ${g.currentLevel}</span><span>Now: ${g.progress}</span><span>Target: ${g.expectedLevel}</span>
+        </div>
+      </div>
+      ${linked.length ? `<div style="margin-top:.6rem">
+        <div style="font-size:12px;color:var(--text2);margin-bottom:.3rem">
+          Linked habits — ${doneCnt}/${linked.length} done today
+          ${linked.length - doneCnt > 0 ? `<span style="color:var(--red);font-size:11px">(-${missedPenalty}% penalty)</span>` : ''}
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:.3rem">
+          ${linked.map(h => `<span style="font-size:11px;padding:2px 8px;border-radius:20px;background:${h.done ? '#e1f5ee' : '#fcebeb'};color:${h.done ? '#085041' : '#A32D2D'};border:1px solid ${h.done ? '#9FE1CB' : '#f7c1c1'}">
+            ${h.done ? '✓' : '✗'} ${h.name}</span>`).join('')}
+        </div>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function showAddGoal() {
+  document.getElementById('add-goal-card').style.display = 'block';
+  const box = document.getElementById('g-habit-checkboxes');
+  box.innerHTML = habits.length
+    ? habits.map(h => `<label style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--border);border-radius:20px;padding:3px 10px;font-size:12px;cursor:pointer">
+        <input type="checkbox" id="ghc-${h.id}" style="width:auto"/> ${h.name}</label>`).join('')
+    : '<span style="font-size:12px;color:var(--text2)">No habits yet</span>';
+  document.getElementById('add-goal-card').scrollIntoView({ behavior: 'smooth' });
+}
+function hideAddGoal() { document.getElementById('add-goal-card').style.display = 'none'; }
+
+async function addGoal() {
+  const title = document.getElementById('g-title').value.trim();
+  if (!title) { toast('Enter a goal title'); return; }
+  const currentLevel  = +document.getElementById('g-current').value  || 0;
+  const expectedLevel = +document.getElementById('g-expected').value || 100;
+  if (expectedLevel <= currentLevel) { toast('Expected level must be higher than current'); return; }
+  const linkedHabitIds = habits.filter(h => document.getElementById('ghc-' + h.id)?.checked).map(h => h.id);
+  try {
+    const g = await api('/goals', 'POST', {
+      title, category: document.getElementById('g-cat').value,
+      currentLevel, expectedLevel, linkedHabitIds
+    });
+    goals.push(g);
+    document.getElementById('g-title').value = '';
+    document.getElementById('g-current').value = '';
+    document.getElementById('g-expected').value = '';
+    hideAddGoal(); renderGoals(); toast('Goal saved!');
+  } catch (e) { toast('Error: ' + e.message); }
+}
+
+async function deleteGoal(id) {
+  try { await api('/goals/' + id, 'DELETE'); goals = goals.filter(g => g.id !== id); renderGoals(); toast('Goal deleted'); }
+  catch (e) { toast('Error: ' + e.message); }
+}
+
+function openGoalDetail(id) {
+  const g = goals.find(x => x.id === id); if (!g) return;
+  document.getElementById('gdp-title').textContent = g.title + ' — Progress Tracker';
+  document.getElementById('goal-detail-panel').style.display = 'block';
+  renderGoalDetail(g);
+  document.getElementById('goal-detail-panel').scrollIntoView({ behavior: 'smooth' });
+}
+function closeGoalDetail() { document.getElementById('goal-detail-panel').style.display = 'none'; }
+
+function renderGoalDetail(g) {
+  const linked  = g.linkedHabitIds.map(id => habits.find(h => h.id === id)).filter(Boolean);
+  const doneCnt = linked.filter(h => h.done).length;
+  const range   = g.expectedLevel - g.currentLevel;
+  const gained  = g.progress - g.currentLevel;
+  const pct     = range > 0 ? Math.min(100, Math.max(0, Math.round(gained / range * 100))) : 100;
+  const missedPenalty = linked.length ? (linked.length - doneCnt) * 2 : 0;
+  const adjPct  = Math.max(0, pct - missedPenalty);
+  document.getElementById('gdp-content').innerHTML = `
+    <div class="grid4" style="margin-bottom:1rem">
+      <div class="metric"><div class="val" style="color:var(--purple)">${adjPct}%</div><div class="lbl">Overall progress</div></div>
+      <div class="metric"><div class="val" style="color:var(--teal)">${g.progress}</div><div class="lbl">Current level</div></div>
+      <div class="metric"><div class="val" style="color:var(--amber)">${g.expectedLevel}</div><div class="lbl">Target level</div></div>
+      <div class="metric"><div class="val" style="color:${missedPenalty ? 'var(--red)' : 'var(--green)'}">-${missedPenalty}%</div><div class="lbl">Missed penalty</div></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:.75rem;padding:.75rem;background:var(--bg2);border-radius:10px;margin-bottom:1rem">
+      <span style="font-size:13px;flex:1">Update your current level</span>
+      <button class="btn small" onclick="nudgeGoal(${g.id},-1)">-</button>
+      <span style="font-weight:600;min-width:30px;text-align:center">${g.progress}</span>
+      <button class="btn small" onclick="nudgeGoal(${g.id},1)">+</button>
+    </div>
+    <div style="display:flex;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap">
+      <button class="btn primary" onclick="checkGoalProgress(${g.id},'today')"><i class="ti ti-sun"></i> Check today's progress</button>
+      <button class="btn" style="border-color:var(--purple);color:var(--purple)" onclick="checkGoalProgress(${g.id},'week')"><i class="ti ti-calendar-week"></i> Weekly review</button>
+    </div>
+    <div id="goal-ai-box-${g.id}" style="display:none"></div>
+    ${g.history && g.history.length > 1 ? `<h3 style="margin-bottom:.5rem;margin-top:.5rem"><i class="ti ti-history"></i> History</h3>
+    <div style="display:flex;gap:.5rem;overflow-x:auto;padding-bottom:.4rem">
+      ${g.history.map(h => `<div style="min-width:110px;border:1px solid var(--border);border-radius:8px;padding:.6rem;background:#fff">
+        <div style="font-size:11px;color:var(--text2)">${h.date}</div>
+        <div style="font-weight:600;font-size:15px;color:var(--purple)">${h.value}</div>
+        <div style="font-size:11px;color:var(--text2)">${h.note || ''}</div>
+      </div>`).join('')}
+    </div>` : ''}`;
+}
+
+async function nudgeGoal(id, delta) {
+  try {
+    const g = await api('/goals/' + id + '/nudge', 'POST', { delta });
+    goals = goals.map(x => x.id === id ? g : x);
+    renderGoals(); renderGoalDetail(g);
+  } catch (e) { toast('Error: ' + e.message); }
+}
+
+async function checkGoalProgress(gid, period) {
+  const box = document.getElementById('goal-ai-box-' + gid);
+  box.style.display = 'block';
+  box.innerHTML = `<div class="ai-bubble"><i class="ti ti-dots"></i> Analyzing...</div>`;
+  try {
+    const data = await api('/ai/goal-checkin/' + gid + '?period=' + period, 'POST');
+    box.innerHTML = `<div class="ai-bubble" style="border-left:3px solid var(--purple)">
+      <b>${period === 'today' ? "Today's check-in" : 'Weekly review'}</b><br/><br/>
+      ${data.reply.replace(/\n/g, '<br/>')}
+    </div>`;
+  } catch (e) { box.innerHTML = `<div class="ai-bubble">Could not reach AI.</div>`; }
+}
+
+// ─── AI Coach ────────────────────────────────────────────────────────────────
+async function sendAI() {
+  const inp = document.getElementById('ai-input');
+  const msg = inp.value.trim(); if (!msg) return;
+  inp.value = '';
+  const box = document.getElementById('chat-box');
+  box.innerHTML += `<div class="ai-bubble user">${msg}</div>`;
+  const thinking = document.createElement('div');
+  thinking.className = 'ai-bubble';
+  thinking.innerHTML = '<i class="ti ti-dots"></i> Thinking...';
+  box.appendChild(thinking);
+  box.scrollTop = box.scrollHeight;
+  try {
+    const data = await api('/ai/chat', 'POST', { message: msg });
+    thinking.innerHTML = '<b>AI Coach</b><br/>' + data.reply.replace(/\n/g, '<br/>');
+  } catch (e) { thinking.innerHTML = '<b>AI Coach</b><br/>Could not reach AI. Check your API key in application.properties.'; }
+  box.scrollTop = box.scrollHeight;
+}
+function askAI(prompt) { document.getElementById('ai-input').value = prompt; sendAI(); }
+
+// ─── Charts ──────────────────────────────────────────────────────────────────
+let weekChart, eaChart, monthChart, healthChart, habitWeekChart;
+
+function initCharts() {
+  weekChart = new Chart(document.getElementById('weekChart').getContext('2d'), {
+    type: 'bar',
+    data: { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      datasets: [{ label: 'Completion %', data: [0,0,0,0,0,0,0], backgroundColor: '#9F8EE0', borderRadius: 6, borderSkipped: false }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { y: { max: 100, ticks: { callback: v => v + '%' } } } }
+  });
+  eaChart = new Chart(document.getElementById('eaChart').getContext('2d'), {
+    type: 'line',
+    data: { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      datasets: [
+        { label: 'Expected', data: [100,100,100,100,100,100,100], borderColor: '#ccc', borderDash: [5,5], pointRadius: 0, fill: false },
+        { label: 'Actual',   data: [0,0,0,0,0,0,0], borderColor: '#7F77DD', backgroundColor: 'rgba(127,119,221,.1)', fill: true, tension: .3 }
+      ] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { y: { max: 110, ticks: { callback: v => v + '%' } } } }
+  });
+  monthChart = new Chart(document.getElementById('monthChart').getContext('2d'), {
+    type: 'line',
+    data: { labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+      datasets: [{ label: 'Improvement %', data: [0,0,0,0,0,0], borderColor: '#1D9E75', backgroundColor: 'rgba(29,158,117,.1)', fill: true, tension: .4, pointBackgroundColor: '#1D9E75' }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { y: { ticks: { callback: v => '+' + v + '%' } } } }
+  });
+}
+
+function updateWeekChart(data) {
+  if (!weekChart || !data) return;
+  weekChart.data.datasets[0].data = data;
+  weekChart.update();
+  if (eaChart) { eaChart.data.datasets[1].data = data; eaChart.update(); }
+}
+
+function updateHabitChart() {
+  const ctx = document.getElementById('habitWeekChart'); if (!ctx) return;
+  if (habitWeekChart) habitWeekChart.destroy();
+  const labels = habits.map(h => h.name.length > 14 ? h.name.slice(0, 13) + '…' : h.name);
+  const data   = habits.map(h => Math.min(100, Math.round(h.streak / 7 * 100)));
+  habitWeekChart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ label: '%', data, backgroundColor: data.map(v => v >= 80 ? '#5DCAA5' : v >= 50 ? '#FAC775' : '#F09595'), borderRadius: 6 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { y: { max: 100, ticks: { callback: v => v + '%' } }, x: { ticks: { font: { size: 11 } } } } }
+  });
+}
+
+function switchEA(period, el) {
+  document.querySelectorAll('.tab-bar .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  const d = period === 'week'
+    ? { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], actual: [80,60,100,80,40,100,60] }
+    : { labels: ['W1','W2','W3','W4'], actual: [65,72,80,88] };
+  eaChart.data.labels = d.labels;
+  eaChart.data.datasets[0].data = d.labels.map(() => 100);
+  eaChart.data.datasets[1].data = d.actual;
+  eaChart.update();
+}
+
+// ─── Toast ───────────────────────────────────────────────────────────────────
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2200);
+}
+
+// ─── Boot ────────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  initCharts();
+  loadDashboard();
+  loadHabits();
+  loadHealth();
+});
+</script>
+</body>
+</html>
