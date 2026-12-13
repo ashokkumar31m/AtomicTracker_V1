@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atomic Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{--bg:#f5f3ef;--card:#fff;--text:#1d1b20;--muted:#6b6872;--line:#e6e2da;--brand:#7F77DD;--brand-d:#6a61cc;--brand-l:#eeebfb;--ok:#1D9E75;--bad:#E24B4A;--warn:#BA7517}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+
+/* top bar */
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.bar{display:flex;align-items:center;gap:6px;max-width:1100px;margin:0 auto;padding:0 12px;overflow-x:auto}
+.logo{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--brand);font-size:19px;padding:14px 16px 14px 4px;margin-right:6px;border-right:1px solid var(--line);white-space:nowrap}
+.logo svg{width:24px;height:24px}
+nav{display:flex;gap:2px}
+nav button{background:none;border:0;padding:16px 12px;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+nav button:hover{color:var(--text)}
+nav button.on{color:var(--brand);border-bottom-color:var(--brand);font-weight:600}
+
+main{max-width:900px;margin:0 auto;padding:24px 14px 60px}
+main.wide{max-width:1060px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:24px;margin:0}
+h2{font-size:17px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.empty{text-align:center;color:var(--muted);padding:26px 0}
+kbd{font:inherit;font-size:11px;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.5);border-radius:4px;padding:0 5px;margin-left:6px}
+.btn.ghost kbd,.kbd-dark{background:#fff;border-color:var(--line);color:var(--muted)}
+
+.btn{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:9px 16px}
+.btn:hover{background:var(--brand-d)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.ghost{background:#f1eee8;color:var(--text)}
+.btn.ghost:hover:not(:disabled){background:#e8e4db}
+.btn.sm{padding:5px 10px;font-size:13px}
+.icon{background:none;border:0;color:var(--muted);padding:4px 6px;border-radius:6px}
+.icon:hover{background:#f1eee8;color:var(--text)}
+.icon.del:hover{color:var(--bad)}
+
+/* list items */
+.item{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .body{flex:1;min-width:0}
+.item .name{word-break:break-word}
+.item.done .name{text-decoration:line-through;color:var(--muted)}
+.chk{appearance:none;-webkit-appearance:none;width:24px;height:24px;border:2px solid #c9c4d8;border-radius:50%;flex:none;display:grid;place-items:center;cursor:pointer;background:#fff;margin:0}
+.chk:checked{background:var(--ok);border-color:var(--ok)}
+.chk:checked::after{content:"✓";color:#fff;font-size:14px;line-height:1}
+.tag{display:inline-block;background:var(--brand-l);color:var(--brand-d);border-radius:20px;padding:1px 9px;font-size:12px;margin-left:6px}
+.tag.late{background:#fde8e8;color:var(--bad)}
+.tag.ok{background:#e6f6ee;color:#17724e}
+
+/* progress */
+.bar-bg{height:10px;background:#ece8e0;border-radius:99px;overflow:hidden;margin-top:12px}
+.bar-fg{height:100%;background:var(--brand);border-radius:99px;transition:width .3s}
+.bar-fg.ok{background:var(--ok)}
+
+/* dashboard */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.metric{background:#efede6;border-radius:12px;padding:16px 10px;text-align:center}
+.metric i{display:block;width:26px;height:3px;border-radius:3px;margin:0 auto 10px}
+.metric .val{font-size:28px;font-weight:700;line-height:1.1}
+.metric .lbl{font-size:13px;color:var(--text);margin-top:4px}
+.metric .sub{font-size:12px;color:var(--muted);margin-top:2px}
+.chart-wrap{position:relative;height:230px}
+.chart-wrap.short{height:200px}
+.nav-mini{display:flex;align-items:center;gap:6px}
+.nav-mini span{font-size:13px;color:var(--muted);min-width:92px;text-align:center}
+.seg{display:inline-flex;background:#f1eee8;border-radius:9px;padding:3px}
+.seg button{border:0;background:none;padding:5px 12px;border-radius:7px;color:var(--muted);font-size:13px}
+.seg button.on{background:var(--brand);color:#fff}
+
+/* date bar + today highlight */
+.datebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.datepill{background:#f1eee8;border-radius:20px;padding:6px 14px;font-size:14px;white-space:nowrap}
+.datepill.is-today{background:var(--brand);color:#fff;font-weight:600;box-shadow:0 2px 8px rgba(127,119,221,.35)}
+.calwrap{position:relative;display:inline-flex}
+.calwrap .btn{display:inline-flex;align-items:center;padding:6px 9px}
+.calwrap svg{width:17px;height:17px}
+.calwrap input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.daytitle{font-size:16px;font-weight:600}
+.todaybadge{background:var(--brand);color:#fff;border-radius:20px;padding:2px 10px;font-size:12px;margin-right:8px;vertical-align:2px}
+
+/* goals */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{border:1px solid var(--line);border-radius:20px;padding:3px 11px;font-size:13px;color:var(--muted)}
+.chip.done{background:#e6f6ee;border-color:#bfe6d2;color:#17724e}
+
+/* health tracking */
+.range{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:10px 0 4px}
+.range label{font-size:12px;color:var(--muted)}
+.range input[type=date]{display:block;margin-top:3px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+.quick{display:flex;gap:6px;flex-wrap:wrap}
+.abar{margin-top:14px}
+.abar .top{display:flex;justify-content:space-between;font-size:14px;gap:10px}
+.abar .bar-bg{margin-top:6px;height:8px}
+
+/* diary */
+.diary{display:grid;grid-template-columns:1fr 260px;gap:16px;margin-top:16px;align-items:start}
+.dside{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;max-height:620px;display:flex;flex-direction:column}
+.dlist{overflow:auto;margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.dli{text-align:left;background:#faf8f3;border:1px solid transparent;border-radius:10px;padding:8px 10px;color:var(--text)}
+.dli:hover{border-color:var(--line)}
+.dli.sel{background:var(--brand-l);border-color:#d4cff5}
+.dli .d{font-size:13px;font-weight:600}
+.dli .p{font-size:12px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.paper{background:#fffdf6;border:1px solid #eadfc8;border-radius:16px;box-shadow:0 12px 34px rgba(120,100,60,.10);position:relative;overflow:hidden}
+.paper::before{content:"";position:absolute;left:48px;top:0;bottom:0;width:2px;background:#f0b9b9;opacity:.55;pointer-events:none}
+.paper::after{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#9F8EE0,#7F77DD)}
+.p-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:26px 24px 14px 68px;border-bottom:1px solid #f0e6d0}
+.p-wd{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#a08f6a}
+.p-date{font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif;font-size:26px;color:#3a3226;margin-top:2px}
+.paper textarea{display:block;width:100%;min-height:440px;height:56vh;border:0;outline:0;resize:vertical;color:#3a3226;padding:8px 26px 8px 68px;font:18px/32px Georgia,"Iowan Old Style","Palatino Linotype",serif;background:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,#eadfc8 31px,#eadfc8 32px) local}
+.paper textarea::placeholder{color:#c4b799;font-style:italic}
+.p-foot{display:flex;justify-content:space-between;padding:10px 24px 12px 68px;font-size:12px;color:#a08f6a;border-top:1px solid #f0e6d0}
+.p-foot .bad{color:var(--bad)}
+
+/* settings */
+.sopt{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+.sopt:hover{background:#faf8f3}
+.sopt.sel{background:var(--brand-l);border-color:#d4cff5}
+.sopt input{accent-color:var(--brand)}
+.sopt span{flex:1}
+.krow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.krow:last-child{border-bottom:0}
+.krow .l{flex:1}
+.keycap{min-width:34px;text-align:center;background:#f1eee8;border:1px solid var(--line);border-bottom-width:3px;border-radius:7px;padding:3px 9px;font-weight:600;font-size:13px}
+
+/* modal */
+dialog{border:0;border-radius:16px;padding:22px;width:min(440px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(20,18,30,.4)}
+dialog h2{margin-bottom:14px}
+label.f{display:block;margin-bottom:12px;font-size:13px;color:var(--muted)}
+label.f input:not([type=checkbox]),label.f textarea,label.f select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:9px;padding:9px 10px;color:var(--text);background:#fff}
+label.f textarea{min-height:70px;resize:vertical}
+.checks{max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:6px 10px;margin-top:4px}
+.checks label{display:flex;gap:8px;align-items:center;padding:5px 0;color:var(--text);font-size:14px}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-bottom:6px}
+
+/* auth */
+#auth{max-width:380px;margin:9vh auto;padding:0 14px}
+#auth .card{padding:26px}
+#auth h1{color:var(--brand);margin-bottom:4px;display:flex;align-items:center;gap:8px}
+#auth h1 svg{width:30px;height:30px}
+#auth .link{background:none;border:0;color:var(--brand);padding:0;text-decoration:underline}
+
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2b2833;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+#toast.show{opacity:1}
+
+
+/* ── polish ── */
+.card{box-shadow:0 1px 2px rgba(60,50,120,.04),0 10px 28px rgba(60,50,120,.05)}
+.card.pad{padding:20px}
+.card.pad h2{margin-bottom:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.mini{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column}
+.mini b{font-size:24px}.mini span{font-size:12px;color:var(--muted)}
+.mini.warn b{color:var(--bad)}
+
+/* dashboard */
+.hero{background:linear-gradient(135deg,#9b93ec 0%,#7467dc 55%,#5d51c8 100%);color:#fff;border-radius:22px;padding:24px 26px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;box-shadow:0 16px 36px rgba(111,100,214,.30);position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;right:-60px;top:-80px;width:240px;height:240px;border-radius:50%;background:rgba(255,255,255,.10)}
+.hero::after{content:"";position:absolute;right:120px;bottom:-90px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.07)}
+.hero>*{position:relative;z-index:1}
+.hero .hi{font-size:14px;opacity:.9}
+.hero h1{color:#fff;font-size:28px;margin:2px 0 4px}
+.hero .hsub{font-size:14px;opacity:.9}
+.rangebar{display:flex;align-items:center;gap:6px}
+.rb{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:11px;padding:8px 12px;display:inline-flex;align-items:center;gap:8px;backdrop-filter:blur(4px);font-size:13px}
+.rb:hover:not(:disabled){background:rgba(255,255,255,.28)}
+.rb:disabled{opacity:.4;cursor:default}
+.rb svg{width:16px;height:16px}.rb em{font-style:normal;opacity:.8}
+.rangepick{position:relative}
+.rangemenu{position:absolute;right:0;top:calc(100% + 8px);background:#fff;color:var(--text);border-radius:14px;box-shadow:0 18px 44px rgba(40,30,100,.28);padding:8px;width:268px;z-index:20}
+.rangemenu>button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 12px;border-radius:9px;color:var(--text)}
+.rangemenu>button:hover{background:#f4f2ee}
+.rangemenu>button.on{background:var(--brand-l);color:var(--brand-d);font-weight:600}
+.rangemenu .custom{border-top:1px solid var(--line);margin-top:6px;padding:10px 6px 4px}
+.crow{display:flex;align-items:center;gap:6px;margin-top:6px}
+.crow input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:6px;font-size:13px}
+.sc{background:var(--tint,#fff);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;align-items:center;gap:14px}
+.sc .v{font-size:26px;font-weight:700;line-height:1.1}
+.sc .l{font-size:13px;font-weight:600;margin-top:2px}
+.sc .s{font-size:12px;color:var(--muted)}
+.sc .ico{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:26px;flex:none}
+.ringbox{position:relative;width:58px;height:58px;flex:none}
+.ringbox svg{width:100%;height:100%}
+.ringbox span{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:700}
+.ins{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ichip{display:flex;gap:12px;align-items:center;background:#faf9f6;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.ichip .ii{font-size:22px;width:42px;height:42px;display:grid;place-items:center;background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);flex:none}
+.ichip .iv{font-size:20px;font-weight:700;line-height:1.1}
+.ichip .il{font-size:12px;font-weight:600}.ichip .is{font-size:11px;color:var(--muted)}
+.heatwrap{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.heatlab{display:grid;grid-template-rows:repeat(7,16px);gap:4px;font-size:10px;color:var(--muted);line-height:16px}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,16px);grid-auto-columns:16px;gap:4px}
+.heat i{border-radius:5px;display:block}
+.heat i.x{background:transparent;border:1px dashed #e8e4da}
+.legend{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);margin-top:10px}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+
+/* goals */
+.goal{padding:20px}
+.g-top{display:flex;gap:16px;align-items:center}
+.g-main{flex:1;min-width:0}
+.g-title{font-size:18px;font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.g-desc{margin-top:2px}
+.g-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.g-meta .late{color:var(--bad);font-weight:600}
+.badge{font-size:11px;font-weight:600;border-radius:20px;padding:2px 10px}
+.st-ok{background:#e6f6ee;color:#17724e}.st-mid{background:#eeebfb;color:#5b50c4}.st-bad{background:#fde8e8;color:#c0392b}.st-new{background:#e8f1fd;color:#2c6cb0}.st-muted{background:#f1eee8;color:var(--muted)}
+.strip{display:flex;gap:8px;margin-top:16px;padding:12px;background:#faf9f6;border-radius:12px;justify-content:space-between}
+.sd{display:flex;flex-direction:column;align-items:center;gap:5px;flex:1}
+.sd i{width:100%;max-width:36px;height:26px;border-radius:8px;display:block}
+.sd span{font-size:11px;color:var(--muted)}
+.g-weekly{margin-top:14px}
+.g-weekly .top{display:flex;justify-content:space-between;font-size:13px}
+.hchip{border:1px solid var(--line);background:#fff;border-radius:22px;padding:6px 13px;font-size:13px;color:var(--text);display:inline-flex;gap:6px;align-items:center}
+.hchip:hover{border-color:var(--brand)}
+.hchip small{color:var(--muted);font-size:11px}
+.hchip.done{background:#e6f6ee;border-color:#bfe6d2;color:#17724e}
+.focus{margin-top:12px;background:#fff8ec;border:1px solid #f3dfb8;color:#8a5a12;border-radius:11px;padding:9px 12px;font-size:13px}
+.g-foot{margin-top:14px;display:flex;justify-content:flex-end}
+
+/* todo + reminders */
+.nlhint{color:var(--brand-d);background:var(--brand-l);border-radius:8px;padding:6px 10px;margin:-6px 0 12px}
+.nlhint:empty{display:none}
+.tag.ok{background:#e6f6ee;color:#17724e}
+#reminders{position:fixed;top:72px;right:14px;z-index:60;display:flex;flex-direction:column;gap:10px;width:min(340px,92vw)}
+.rem-card{background:#fff;border:1px solid #d9d4f6;border-left:5px solid var(--brand);border-radius:14px;padding:13px 14px;box-shadow:0 14px 34px rgba(60,50,120,.25)}
+.rem-card .rt{font-size:12px;color:var(--brand-d);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.rem-card .rn{font-size:16px;font-weight:600;margin:3px 0 8px;word-break:break-word}
+.rem-card .ra{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+
+/* diary lock */
+.lockwrap{position:relative;margin-top:16px;min-height:420px}
+.paper.blurred{filter:blur(7px);pointer-events:none;user-select:none;opacity:.9}
+.paper .fake{padding:14px 26px 20px 68px;font:18px/32px Georgia,serif;color:#3a3226;height:360px;overflow:hidden}
+.lockcard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,90%);background:#fff;border-radius:20px;padding:26px;text-align:center;box-shadow:0 22px 60px rgba(40,30,100,.30);border:1px solid var(--line)}
+.lockcard h2{margin-bottom:4px}
+.lockcard input{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:6px;text-align:center;font-size:16px}
+.lockico{font-size:34px;margin-bottom:4px}
+.switch{position:relative;width:46px;height:26px;flex:none}
+.switch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;z-index:2}
+.switch i{position:absolute;inset:0;background:#d6d1c6;border-radius:99px;transition:.2s}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch input:checked+i{background:var(--brand)}
+.switch input:checked+i::after{transform:translateX(20px)}
+
+@media(max-width:760px){
+  .ins,.grid3{grid-template-columns:1fr 1fr}
+  .g-top{flex-wrap:wrap}
+  .hero{align-items:flex-start}
+}
+
+@media(max-width:760px){
+  .grid4{grid-template-columns:1fr 1fr}
+  .grid2{grid-template-columns:1fr}
+  .diary{grid-template-columns:1fr}
+  .dside{max-height:260px}
+  .p-top,.p-foot{padding-left:58px}
+  .paper textarea{padding-left:58px}
+  .paper::before{left:38px}
+}
+</style>
+</head>
+<body>
+
+<!-- Login / Register -->
+<div id="auth" class="hidden">
+  <h1><span class="logo-svg"></span> Atomic</h1>
+  <div class="muted">Habits, goals, health, to-dos and your diary in one simple place.</div>
+  <div class="card">
+    <h2 id="authTitle">Sign in</h2>
+    <label class="f">Username<input id="au" autocomplete="username"></label>
+    <label class="f">Password<input id="ap" type="password" autocomplete="current-password"></label>
+    <div class="err" id="authErr"></div>
+    <button class="btn" id="authBtn" style="width:100%">Sign in</button>
+    <p class="small muted" style="text-align:center;margin-bottom:0">
+      <span id="authSwitchText">No account yet?</span> <button class="link" id="authSwitch">Create one</button>
+    </p>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app" class="hidden">
+  <header><div class="bar">
+    <div class="logo"><span class="logo-svg"></span> Atomic</div>
+    <nav id="nav"></nav>
+  </div></header>
+  <main id="view"></main>
+</div>
+
+<div id="reminders"></div>
+<div id="toast"></div>
+
+<script>
+/* ───────── helpers ───────── */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const today = () => fmt(new Date());
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return fmt(d); };
+const monday = s => addDays(s, -((parse(s).getDay()+6)%7));
+const nice = s => parse(s).toLocaleDateString(undefined, {weekday:'long', day:'numeric', month:'long'});
+const shortDate = s => parse(s).toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short', year:'numeric'});
+const dm = s => parse(s).toLocaleDateString(undefined, {day:'numeric', month:'short'});
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WD = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+/* original Atomic logo (atom icon) */
+const LOGO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12v.01"/><path d="M19.071 4.929c-1.562-1.562-6 .337-9.9 4.243c-3.905 3.905-5.804 8.337-4.242 9.9c1.562 1.561 6-.338 9.9-4.244c3.905-3.905 5.804-8.337 4.242-9.9"/><path d="M4.929 4.929c-1.562 1.562.337 6 4.243 9.9c3.905 3.905 8.337 5.804 9.9 4.242c1.561-1.562-.338-6-4.244-9.9c-3.905-3.905-8.337-5.804-9.9-4.242"/></svg>';
+document.querySelectorAll('.logo-svg').forEach(e => { e.style.display='inline-flex'; e.innerHTML = LOGO; e.firstChild.style.cssText='width:1.2em;height:1.2em'; });
+
+let toastTimer;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2800); }
+
+async function api(method, url, body){
+  const r = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  if (r.status === 401 && !url.startsWith('/api/auth/')) { showAuth(); throw new Error('Please sign in again'); }
+  if (!r.ok) { let m='Something went wrong'; try{ m=(await r.json()).message||m }catch{} throw new Error(m); }
+  return r.status === 204 ? null : r.json();
+}
+const run = async fn => { try { await fn(); } catch(e){ toast(e.message); } };
+
+/* ───────── completion sounds (synthesised, no files) ───────── */
+let actx;
+function note(freq, start, dur, type='sine', gain=0.18, endFreq){
+  const t = actx.currentTime + start, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t+dur);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t+dur+0.02);
+}
+const SOUNDS = {
+  tick:    ['Tick',       () => note(1500,0,.09,'triangle',.18,700)],
+  pop:     ['Pop',        () => note(520,0,.1,'sine',.3,140)],
+  chime:   ['Chime',      () => { note(880,0,.5,'sine',.16); note(1319,.09,.6,'sine',.12); }],
+  bell:    ['Bell',       () => { note(1200,0,.9,'sine',.16); note(2400,0,.5,'sine',.06); note(3000,0,.3,'sine',.03); }],
+  coin:    ['Coin',       () => { note(988,0,.07,'square',.06); note(1319,.07,.35,'square',.06); }],
+  soft:    ['Soft click', () => note(650,0,.05,'triangle',.1,420)],
+  success: ['Success',    () => { note(523,0,.18,'triangle',.14); note(659,.1,.18,'triangle',.14); note(784,.2,.35,'triangle',.14); }],
+  off:     ['Off (silent)', null]
+};
+const curSound = () => localStorage.getItem('soundName') || 'tick';
+function playSound(name){
+  const s = SOUNDS[name]; if (!s || !s[1]) return;
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state==='suspended') actx.resume(); s[1](); } catch {}
+}
+const tick = () => playSound(curSound());
+
+/* ───────── keyboard shortcuts (configured in Settings) ───────── */
+const getKeys = () => { try { return JSON.parse(localStorage.getItem('keys') || '{}'); } catch { return {}; } };
+const setKey = (a, k) => { const keys = getKeys(); if (k) keys[a] = k; else delete keys[a]; localStorage.setItem('keys', JSON.stringify(keys)); };
+const hint = a => { const k = getKeys()[a]; return k ? `<kbd>${esc(k.toUpperCase())}</kbd>` : ''; };
+let capturing = false;
+const ACTIONS = {
+  newTask:     {label:'New task',            run:() => todoForm(null, () => go('todo'))},
+  newHabit:    {label:'New habit',           run:() => habitForm(null, () => go('habits'))},
+  newGoal:     {label:'New goal',            run:() => run(() => goalForm(null))},
+  newActivity: {label:'New health activity', run:() => healthForm(null, () => go('health'))},
+  openDiary:   {label:"Open today's diary",  run:() => { S.diaryDate = today(); go('diary'); }}
+};
+document.addEventListener('keydown', e => {
+  if (!S.user || capturing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (document.querySelector('dialog[open]')) return;
+  const keys = getKeys();
+  const a = Object.keys(keys).find(x => keys[x] === e.key.toLowerCase());
+  if (a && ACTIONS[a]) { e.preventDefault(); ACTIONS[a].run(); }
+});
+
+/* ───────── generic modal form ───────── */
+function form(title, fields, onSubmit, submitLabel='Save', onReady){
+  const dlg = document.createElement('dialog');
+  dlg.innerHTML = `<h2>${esc(title)}</h2><form method="dialog" id="mf"></form>`;
+  const f = dlg.querySelector('form');
+  fields.forEach(x => {
+    const l = document.createElement('label'); l.className = 'f';
+    if (x.type === 'checks') {
+      l.innerHTML = `${esc(x.label)}<div class="checks">${
+        x.options.length ? x.options.map(o => `<label><input type="checkbox" name="${x.name}" value="${o.id}" ${(x.value||[]).includes(o.id)?'checked':''}> ${esc(o.name)}</label>`).join('')
+                         : '<span class="muted small">Create some habits first.</span>'}</div>`;
+    } else if (x.type === 'textarea') {
+      l.innerHTML = `${esc(x.label)}<textarea name="${x.name}">${esc(x.value||'')}</textarea>`;
+    } else {
+      l.innerHTML = `${esc(x.label)}<input name="${x.name}" type="${x.type||'text'}" value="${esc(x.value??'')}" ${x.min?`min="${x.min}"`:''} ${x.max?`max="${x.max}"`:''} ${x.required?'required':''} ${x.placeholder?`placeholder="${esc(x.placeholder)}"`:''}>`;
+    }
+    f.appendChild(l);
+  });
+  f.insertAdjacentHTML('beforeend', `<div class="err"></div><div class="actions"><button type="button" class="btn ghost" id="mc">Cancel</button><button class="btn">${esc(submitLabel)}</button></div>`);
+  document.body.appendChild(dlg); dlg.showModal();
+  if (onReady) onReady(f, dlg);
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.querySelector('#mc').onclick = close;
+  dlg.addEventListener('cancel', () => setTimeout(()=>dlg.remove()));
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const out = {};
+    fields.forEach(x => {
+      if (x.type === 'checks') out[x.name] = [...f.querySelectorAll(`input[name="${x.name}"]:checked`)].map(i => Number(i.value));
+      else out[x.name] = f.elements[x.name].value;
+    });
+    try { await onSubmit(out); close(); } catch(err){ f.querySelector('.err').textContent = err.message; }
+  };
+  setTimeout(()=>{ const i=f.querySelector('input:not([type=checkbox]),textarea'); i&&i.focus(); }, 30);
+}
+const confirmDel = (what, fn) => { if (confirm(`Delete ${what}?`)) run(fn); };
+
+/* date bar: [‹] [Today · Sun, 13 Dec 2026] [calendar icon] [›] */
+const CAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>';
+function dateBar(cur, id){
+  const isToday = cur === today();
+  return `<div class="datebar">
+    <button class="btn ghost sm" data-d="-1" aria-label="Previous day">‹</button>
+    <span class="datepill ${isToday?'is-today':''}">${isToday?'Today · ':''}${esc(shortDate(cur))}</span>
+    <span class="calwrap"><button class="btn ghost sm" tabindex="-1" aria-hidden="true" title="Pick a date">${CAL_ICON}</button>
+      <input type="date" id="${id}" value="${cur}" max="${today()}" title="Pick a date" aria-label="Pick a date"></span>
+    <button class="btn ghost sm" data-d="1" aria-label="Next day" ${isToday?'disabled':''}>›</button>
+    ${isToday ? '' : '<button class="btn sm" data-d="today">Back to today</button>'}
+  </div>`;
+}
+function wireDateBar(id, cur, set){
+  const input = $('#'+id), root = input.closest('.datebar');
+  root.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
+    const v = b.dataset.d; const n = v === 'today' ? today() : addDays(cur, Number(v));
+    if (n <= today()) set(n);
+  });
+  input.addEventListener('click', () => { try { input.showPicker(); } catch {} });
+  input.onchange = e => e.target.value && e.target.value <= today() && set(e.target.value);
+}
+const bar = (pct, cls='') => `<div class="bar-bg"><div class="bar-fg ${cls}" style="width:${pct}%"></div></div>`;
+
+/* ───────── auth ───────── */
+let registering = false;
+let S = { user:null, tab:'dashboard', habitDate:today(), healthDate:today(), diaryDate:today(),
+          dash:{preset:'week', from:monday(today()), to:addDays(monday(today()),6)}, hRange:{from:monday(today()), to:addDays(monday(today()),6)} };
+
+function showAuth(){ S.user = null; $('#app').classList.add('hidden'); $('#auth').classList.remove('hidden'); $('#ap').value=''; }
+function setAuthMode(reg){
+  registering = reg;
+  $('#authTitle').textContent = reg ? 'Create account' : 'Sign in';
+  $('#authBtn').textContent = reg ? 'Create account' : 'Sign in';
+  $('#authSwitchText').textContent = reg ? 'Already have an account?' : 'No account yet?';
+  $('#authSwitch').textContent = reg ? 'Sign in' : 'Create one';
+  $('#ap').autocomplete = reg ? 'new-password' : 'current-password';
+  $('#authErr').textContent = '';
+}
+$('#authSwitch').onclick = () => setAuthMode(!registering);
+async function doAuth(){
+  try {
+    const u = await api('POST', registering ? '/api/auth/register' : '/api/auth/login', { username: $('#au').value, password: $('#ap').value });
+    enter(u);
+  } catch(e){ $('#authErr').textContent = e.message; }
+}
+$('#authBtn').onclick = doAuth;
+$('#ap').onkeydown = $('#au').onkeydown = e => { if (e.key === 'Enter') doAuth(); };
+
+const TABS = [['dashboard','Dashboard'],['habits','Habits'],['goals','Goals'],['health','Health'],['todo','To Do'],['diary','Diary'],['settings','Settings']];
+function enter(user){
+  S.user = user;
+  $('#auth').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#nav').innerHTML = TABS.map(([k,l]) => `<button data-t="${k}">${l}</button>`).join('');
+  $('#nav').querySelectorAll('button').forEach(b => b.onclick = () => go(b.dataset.t));
+  api('POST', '/api/diary/relock').catch(() => {});      // a fresh page load always starts locked
+  go(S.tab);
+  checkReminders();
+}
+async function go(tab){
+  await flushDiary();                      // never lose diary text when switching screens
+  if (S.tab === 'diary' && tab !== 'diary') api('POST', '/api/diary/relock').catch(() => {});   // diary re-locks when you leave it
+  S.tab = tab;
+  $('#nav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  $('#view').classList.toggle('wide', tab === 'diary');
+  destroyCharts();
+  ({dashboard:vDashboard, habits:vHabits, goals:vGoals, health:vHealth, todo:vTodo, diary:vDiary, settings:vSettings})[tab]();
+}
+const view = html => { $('#view').innerHTML = html; };
+
+/* ───────── charts (Chart.js, same as the original app) ───────── */
+const charts = {};
+function destroyCharts(){ Object.keys(charts).forEach(k => { charts[k].destroy(); delete charts[k]; }); }
+function mkChart(id, cfg){
+  const el = $('#'+id); if (!el) return;
+  if (!window.Chart) { el.parentElement.innerHTML = '<div class="empty small">Charts need an internet connection (Chart.js).</div>'; return; }
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(el.getContext('2d'), cfg);
+}
+const pctAxis = {min:0, max:100, ticks:{callback:v => v + '%'}, grid:{color:'#eeebe4'}};
+const baseOpts = (extra={}) => ({responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{display:false}, tooltip:{callbacks:{label:c => ` ${c.parsed.y}%`}}},
+  scales:{y:pctAxis, x:{grid:{display:false}}}, ...extra});
+
+/* ───────── dashboard ───────── */
+const PRESETS = [['week','This week'],['last','Last week'],['month','This month'],['30','Last 30 days'],['90','Last 90 days']];
+function presetRange(p){
+  const t = today(), mon = monday(t), d = new Date();
+  if (p === 'week')  return [mon, addDays(mon, 6)];
+  if (p === 'last')  return [addDays(mon, -7), addDays(mon, -1)];
+  if (p === 'month') return [fmt(new Date(d.getFullYear(), d.getMonth(), 1)), fmt(new Date(d.getFullYear(), d.getMonth()+1, 0))];
+  if (p === '30')    return [addDays(t, -29), t];
+  return [addDays(t, -89), t];
+}
+const spanDays = (f, t) => Math.round((parse(t) - parse(f)) / 86400000) + 1;
+const LEVEL = pct => pct >= 100 ? '#6a5fd1' : pct >= 67 ? '#8f85e6' : pct >= 34 ? '#b9b1f0' : pct > 0 ? '#ddd8f8' : '#ece8df';
+const grad = color => ctx => {
+  const ch = ctx.chart, a = ch.chartArea; if (!a) return color + '44';
+  const g = ch.ctx.createLinearGradient(0, a.top, 0, a.bottom); g.addColorStop(0, color + '88'); g.addColorStop(1, color + '05'); return g;
+};
+const ring = (p, c, txt) => { const r = 18, C = 2*Math.PI*r;
+  return `<div class="ringbox"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="${r}" fill="none" stroke="#eeebe4" stroke-width="5"/><circle cx="22" cy="22" r="${r}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-Math.min(100,p)/100)}" transform="rotate(-90 22 22)"/></svg><span>${txt}</span></div>`; };
+document.addEventListener('click', e => { const m = $('#rmenu'); if (m && !m.contains(e.target) && !e.target.closest('#rbtn')) m.classList.add('hidden'); });
+
+function rangeHtml(){
+  const {preset, from, to} = S.dash, name = preset === 'custom' ? 'Custom' : PRESETS.find(p => p[0] === preset)[1];
+  return `<div class="rangebar">
+    <button class="rb" id="rprev" aria-label="Earlier">‹</button>
+    <div class="rangepick"><button class="rb wide" id="rbtn">${CAL_ICON}<span>${name} · ${dm(from)} – ${dm(to)}</span><em>▾</em></button>
+      <div class="rangemenu hidden" id="rmenu">
+        ${PRESETS.map(([k,l]) => `<button data-p="${k}" class="${k===preset?'on':''}">${l}</button>`).join('')}
+        <div class="custom"><div class="small muted">Custom range</div>
+          <div class="crow"><input type="date" id="cf" value="${from}"><span>to</span><input type="date" id="ct" value="${to}"></div>
+          <button class="btn sm" id="capply" style="width:100%;margin-top:8px">Apply</button></div>
+      </div></div>
+    <button class="rb" id="rnext" aria-label="Later" ${to >= today() ? 'disabled' : ''}>›</button></div>`;
+}
+function wireRange(){
+  const menu = $('#rmenu');
+  $('#rbtn').onclick = e => { e.stopPropagation(); menu.classList.toggle('hidden'); };
+  menu.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const [f, t] = presetRange(b.dataset.p); setDash(b.dataset.p, f, t); });
+  $('#capply').onclick = () => {
+    const f = $('#cf').value, t = $('#ct').value;
+    if (!f || !t) return toast('Pick both dates');
+    if (f > t) return toast('"From" must be before "To"');
+    if (spanDays(f, t) > 366) return toast('Please pick 12 months or less');
+    setDash('custom', f, t);
+  };
+  const shift = dir => { const {from, to} = S.dash, n = spanDays(from, to); setDash('custom', addDays(from, dir*n), addDays(to, dir*n)); };
+  $('#rprev').onclick = () => shift(-1); $('#rnext').onclick = () => shift(1);
+}
+function setDash(p, f, t){ S.dash = {preset:p, from:f, to:t}; $('#rangeslot').innerHTML = rangeHtml(); wireRange(); loadDash(); }
+
+async function vDashboard(){
+  await run(async () => {
+    const d = await api('GET', `/api/dashboard?today=${today()}`);
+    const h = new Date().getHours(), hi = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const left = d.totalHabits - d.todayDone;
+    const msg = d.totalHabits === 0 ? 'Add your first habit to get started.'
+              : left === 0 ? 'All habits done today — brilliant! 🎉'
+              : `${left} habit${left>1?'s':''} left today. You’ve got this.`;
+    const dl = d.weeklyDelta, dlCol = dl > 0 ? '#1D9E75' : dl < 0 ? '#E24B4A' : '#8a8693';
+    const sc = (lead, val, lbl, sub, tint) => `<div class="sc" style="--tint:${tint}">${lead}<div><div class="v">${val}</div><div class="l">${lbl}</div><div class="s">${sub}</div></div></div>`;
+    view(`
+      <div class="hero">
+        <div><div class="hi">${hi}, ${esc(S.user.username)} 👋</div><h1>Dashboard</h1><div class="hsub">${esc(msg)}</div></div>
+        <div id="rangeslot">${rangeHtml()}</div>
+      </div>
+      <div class="grid4">
+        ${sc('<div class="ico" style="background:#fff1e3">🔥</div>', d.streak, 'Day streak', d.streak ? 'any habit keeps it alive' : 'complete a habit to start', '#fff8f0')}
+        ${sc(ring(d.todayPercent, '#7F77DD', d.todayPercent + '%'), `${d.todayDone}/${d.totalHabits}`, "Today's habits", 'completed today', '#f6f5ff')}
+        ${sc(ring(d.healthPercent, '#1D9E75', d.healthPercent + '%'), `${d.healthDone}/${d.healthTotal}`, "Today's health", 'activities done', '#f1fbf6')}
+        ${sc(`<div class="ico" style="background:${dlCol}1f;color:${dlCol}">${dl>0?'▲':dl<0?'▼':'▬'}</div>`, `<span style="color:${dlCol}">${dl>0?'+':''}${dl}%</span>`, 'vs last week', `this week ${d.weeklyPercent}%`, '#faf9f6')}
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <div class="card pad"><div class="row"><h2>Habit completion</h2><span class="tag" id="csum"></span></div><div class="chart-wrap"><canvas id="cChart"></canvas></div></div>
+        <div class="card pad"><div class="row"><h2>Progress</h2><span class="tag ok" id="rsum"></span></div><div class="small muted" style="margin:-6px 0 6px">Running completion % across the selected period</div><div class="chart-wrap"><canvas id="rChart"></canvas></div></div>
+      </div>
+      <div class="card pad"><div class="row"><h2>Insights</h2><span class="small muted" id="icmp"></span></div><div class="ins" id="ins"></div></div>
+      <div class="grid2" style="margin-top:16px">
+        <div class="card pad" style="margin-top:0"><h2>Habit performance</h2><div class="small muted" style="margin:-6px 0 4px">How consistent you were with each habit</div><div id="hperf"></div></div>
+        <div class="card pad" style="margin-top:0"><h2>Consistency map</h2><div class="small muted" style="margin:-6px 0 10px">Darker = more habits done that day</div><div id="heat"></div></div>
+      </div>`);
+    wireRange();
+    loadDash();
+  });
+}
+
+async function loadDash(){
+  await run(async () => {
+    const {from, to} = S.dash, len = spanDays(from, to), t = today();
+    const [cur, prev, hs] = await Promise.all([
+      api('GET', `/api/habits/daily?from=${from}&to=${to}`),
+      api('GET', `/api/habits/daily?from=${addDays(from, -len)}&to=${addDays(from, -1)}`),
+      api('GET', `/api/habits/stats?from=${from}&to=${to}&today=${t}`)]);
+    if (!$('#cChart')) return;                    // user navigated away
+    const ok = x => x.date <= t && x.total > 0;
+    const pctOf = list => { const v = list.filter(ok); const dn = v.reduce((a,x)=>a+x.done,0), tt = v.reduce((a,x)=>a+x.total,0); return tt ? Math.round(dn*100/tt) : null; };
+    const avg = pctOf(cur), pavg = pctOf(prev);
+
+    /* completion chart */
+    const labels = cur.map(x => len <= 7 ? WD[(parse(x.date).getDay()+6)%7] : len <= 31 ? String(parse(x.date).getDate()) : dm(x.date));
+    $('#csum').textContent = avg == null ? 'no data' : `avg ${avg}%`;
+    mkChart('cChart', {type: len <= 45 ? 'bar' : 'line',
+      data:{labels, datasets:[len <= 45
+        ? {data:cur.map(x => ok(x) ? x.percent : null), backgroundColor:cur.map(x => x.date === t ? '#6a5fd1' : '#a9a1ee'), borderRadius:7, borderSkipped:false, maxBarThickness:34}
+        : {data:cur.map(x => ok(x) ? x.percent : null), borderColor:'#7F77DD', backgroundColor:grad('#7F77DD'), fill:true, tension:.3, pointRadius:0, borderWidth:2}]},
+      options:baseOpts()});
+
+    /* running progress */
+    let cd = 0, ct = 0;
+    const run_ = cur.map(x => { if (x.date > t) return null; cd += x.done; ct += x.total; return ct ? Math.round(cd*100/ct) : null; });
+    const lastV = [...run_].reverse().find(v => v != null);
+    $('#rsum').textContent = lastV == null ? 'no data' : `${lastV}% so far`;
+    mkChart('rChart', {type:'line',
+      data:{labels, datasets:[{data:run_, borderColor:'#1D9E75', backgroundColor:grad('#1D9E75'), fill:true, tension:.35, pointRadius:len > 31 ? 0 : 3, pointBackgroundColor:'#1D9E75', borderWidth:2.5}]},
+      options:baseOpts()});
+
+    /* insights */
+    const valid = cur.filter(ok);
+    const perfect = valid.filter(x => x.percent === 100).length, checkins = valid.reduce((a,x) => a + x.done, 0);
+    let best = 0, run2 = 0; valid.forEach(x => { if (x.done > 0) { run2++; best = Math.max(best, run2); } else run2 = 0; });
+    const byWd = Array.from({length:7}, () => ({d:0, t:0}));
+    valid.forEach(x => { const i = (parse(x.date).getDay()+6)%7; byWd[i].d += x.done; byWd[i].t += x.total; });
+    const wdp = byWd.map((x,i) => ({i, p:x.t ? Math.round(x.d*100/x.t) : null})).filter(x => x.p != null);
+    const hiWd = wdp.length > 1 ? wdp.reduce((a,b) => b.p > a.p ? b : a) : null, loWd = wdp.length > 1 ? wdp.reduce((a,b) => b.p < a.p ? b : a) : null;
+    const delta = avg != null && pavg != null ? avg - pavg : null;
+    $('#icmp').innerHTML = delta == null ? '' : `<b style="color:${delta>=0?'var(--ok)':'var(--bad)'}">${delta>=0?'▲ +':'▼ '}${delta}%</b> vs previous ${len} days`;
+    const chip = (ico, lbl, val, sub) => `<div class="ichip"><div class="ii">${ico}</div><div><div class="iv">${val}</div><div class="il">${lbl}</div><div class="is">${sub}</div></div></div>`;
+    $('#ins').innerHTML = valid.length ? [
+      chip('📈', 'Average completion', avg + '%', pavg == null ? 'first period' : `previous: ${pavg}%`),
+      chip('🏅', 'Perfect days', perfect, 'every habit done'),
+      chip('✅', 'Check-ins', checkins, `${valid.filter(x=>x.done>0).length} active days`),
+      chip('🔥', 'Longest streak', best + (best===1?' day':' days'), 'in this period'),
+      chip('⭐', 'Strongest day', hiWd ? WD[hiWd.i] : '—', hiWd ? hiWd.p + '% average' : 'need more days'),
+      chip('🌧️', 'Toughest day', loWd ? WD[loWd.i] : '—', loWd ? loWd.p + '% average' : 'need more days')
+    ].join('') : '<div class="empty small" style="grid-column:1/-1">No habit data in this period yet.</div>';
+
+    /* habit performance */
+    const sorted = [...hs].sort((a, b) => b.percent - a.percent);
+    const worst = sorted.length > 1 ? sorted[sorted.length-1] : null;
+    $('#hperf').innerHTML = sorted.length ? sorted.map((h, i) => {
+      const col = h.percent >= 70 ? '#1D9E75' : h.percent >= 40 ? '#7F77DD' : '#E0913A';
+      const flag = i === 0 && sorted.length > 1 && h.percent > 0 ? '<span class="tag ok">Top</span>' : (worst && h.id === worst.id && h.percent < 60 ? '<span class="tag late">Needs attention</span>' : '');
+      return `<div class="abar"><div class="top"><span>${esc(h.name)} ${flag}</span><span class="muted">${h.doneDays}/${h.totalDays} · <b style="color:var(--text)">${h.percent}%</b></span></div><div class="bar-bg"><div class="bar-fg" style="width:${h.percent}%;background:${col}"></div></div></div>`;
+    }).join('') : '<div class="empty small">Add habits to see how consistent you are.</div>';
+
+    /* consistency heat-map */
+    const map = Object.fromEntries(cur.map(x => [x.date, x]));
+    let first = monday(from), weeks = Math.ceil(spanDays(first, to) / 7);
+    if (weeks > 26) { first = addDays(monday(to), -25*7); weeks = 26; }
+    let cells = '';
+    for (let w = 0; w < weeks; w++) for (let k = 0; k < 7; k++) {
+      const ds = addDays(first, w*7 + k), x = map[ds];
+      if (!x || ds > t || ds < from || ds > to || x.total === 0) { cells += '<i class="x"></i>'; continue; }
+      cells += `<i style="background:${LEVEL(x.percent)}" title="${esc(shortDate(ds))} · ${x.done}/${x.total} · ${x.percent}%"></i>`;
+    }
+    $('#heat').innerHTML = `<div class="heatwrap"><div class="heatlab">${['M','T','W','T','F','S','S'].map(l => `<span>${l}</span>`).join('')}</div><div class="heat">${cells}</div></div>
+      <div class="legend">Less ${[0,20,50,80,100].map(p => `<i style="background:${LEVEL(p)}"></i>`).join('')} More</div>`;
+  });
+}
+
+/* ───────── habits ───────── */
+const habitForm = (h, after) => form(h ? 'Edit habit' : 'New habit', [
+  {name:'name', label:'Name', value:h?.name, required:true},
+  {name:'description', label:'Description (optional)', type:'textarea', value:h?.description},
+  {name:'category', label:'Category (optional)', value:h?.category, placeholder:'e.g. Fitness, Learning'}
+], async v => { await api(h ? 'PUT' : 'POST', h ? `/api/habits/${h.id}` : '/api/habits', v); after(); });
+
+async function vHabits(){
+  await run(async () => {
+    const date = S.habitDate, isToday = date === today();
+    const list = await api('GET', `/api/habits?date=${date}`);
+    const done = list.filter(h => h.done).length;
+    view(`
+      <div class="row"><h1>Habits</h1><button class="btn" id="add">+ Add habit ${hint('newHabit')}</button></div>
+      <div class="card">
+        <div class="row">
+          <div class="daytitle">${isToday?'<span class="todaybadge">Today</span>':''}${esc(nice(date))}</div>
+          <span class="tag ${list.length && done===list.length ? 'ok':''}">${done}/${list.length} done</span>
+        </div>
+        <div style="margin:12px 0 6px">${dateBar(date,'hd')}</div>
+        ${isToday ? '' : '<div class="small muted" style="margin-bottom:4px">You are editing a past day — tick anything you completed that day.</div>'}
+        ${list.length ? list.map(h => `
+          <div class="item ${h.done?'done':''}">
+            <input type="checkbox" class="chk" data-id="${h.id}" ${h.done?'checked':''} aria-label="Complete ${esc(h.name)}">
+            <div class="body"><div class="name">${esc(h.name)}${h.category?`<span class="tag">${esc(h.category)}</span>`:''}</div>
+              ${h.description?`<div class="small muted">${esc(h.description)}</div>`:''}</div>
+            <button class="icon" data-edit="${h.id}" title="Edit">✎</button>
+            <button class="icon del" data-del="${h.id}" title="Delete">🗑</button>
+          </div>`).join('') : '<div class="empty">No habits yet — add your first one.</div>'}
+      </div>`);
+    $('#add').onclick = () => habitForm(null, vHabits);
+    wireDateBar('hd', date, d => { S.habitDate = d; vHabits(); });
+    document.querySelectorAll('.chk').forEach(c => c.onchange = () => run(async () => {
+      const r = await api('POST', `/api/habits/${c.dataset.id}/toggle?date=${date}`);
+      if (r.done) tick();
+      vHabits();
+    }));
+    document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => habitForm(list.find(h => h.id == b.dataset.edit), vHabits));
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      const h = list.find(x => x.id == b.dataset.del);
+      confirmDel(`"${h.name}" and its history`, async () => { await api('DELETE', `/api/habits/${h.id}`); vHabits(); });
+    });
+  });
+}
+
+/* ───────── goals ───────── */
+const STATUS = {'on-track':['On track','st-ok'], 'getting-there':['Getting there','st-mid'], 'needs-attention':['Needs attention','st-bad'],
+                'just-started':['Just started','st-new'], 'empty':['Add habits','st-muted'], 'achieved':['Achieved 🎉','st-ok']};
+const GOAL_IDEAS = [['Become fitter','Move a little every day and build energy.'], ['Learn a new skill','Small daily practice beats rare big sessions.'], ['Sleep & recover better','A steady routine for better rest.']];
+
+async function goalForm(g, preset){
+  const habits = await api('GET', `/api/habits?date=${today()}`);
+  form(g ? 'Edit goal' : 'New goal', [
+    {name:'name', label:'Goal name', value:g?.name ?? preset?.[0], required:true, placeholder:'e.g. Become fitter'},
+    {name:'description', label:'Why does this goal matter? (optional)', type:'textarea', value:g?.description ?? preset?.[1]},
+    {name:'targetDate', label:'Target date (optional)', type:'date', value:g?.targetDate, min:g ? '' : today()},
+    {name:'habitIds', label:'Habits that move you towards it', type:'checks', options:habits, value:g?.habits.map(h => h.id)},
+    {name:'weeklyTarget', label:'Weekly target (optional) — check-ins per week', type:'number', min:1, max:100, value:g?.weeklyTarget}
+  ], async v => {
+    await api(g ? 'PUT' : 'POST', (g ? `/api/goals/${g.id}` : '/api/goals') + `?today=${today()}`,
+      {name:v.name, description:v.description, targetDate:v.targetDate || null, habitIds:v.habitIds, weeklyTarget:v.weeklyTarget ? Number(v.weeklyTarget) : null});
+    go('goals');
+  });
+}
+
+function goalCard(g){
+  const [stTxt, stCls] = STATUS[g.status];
+  const dl = g.daysLeft, dlTxt = dl == null ? '' : dl < 0 ? `Overdue by ${-dl} day${-dl>1?'s':''}` : dl === 0 ? 'Due today' : `${dl} day${dl>1?'s':''} left`;
+  const delta = g.weekPercent - g.prevWeekPercent;
+  const strip = g.last7.map(x => `<div class="sd" title="${esc(shortDate(x.date))} · ${x.done}/${x.total}"><i style="background:${g.totalCount ? LEVEL(x.percent) : '#ece8df'}${x.date === today() ? ';outline:2px solid #7F77DD;outline-offset:1px' : ''}"></i><span>${'SMTWTFS'[parse(x.date).getDay()]}</span></div>`).join('');
+  const showFocus = g.focusHabit && ['needs-attention','getting-there','just-started'].includes(g.status);
+  return `<div class="card goal ${g.status}">
+    <div class="g-top">
+      ${ring(g.percent, '#1D9E75', g.totalCount ? `${g.doneCount}/${g.totalCount}` : '–')}
+      <div class="g-main">
+        <div class="g-title">${esc(g.name)} <span class="badge ${stCls}">${stTxt}</span></div>
+        ${g.description ? `<div class="small muted g-desc">${esc(g.description)}</div>` : ''}
+        <div class="g-meta">
+          ${dlTxt ? `<span class="${dl<0?'late':''}">🎯 ${dlTxt}</span>` : ''}
+          ${g.streak ? `<span>🔥 ${g.streak}-day streak</span>` : ''}
+          <span>📊 ${g.weekPercent}% last 7 days ${g.totalCount ? `<b style="color:${delta>=0?'var(--ok)':'var(--bad)'}">${delta>=0?'▲ +':'▼ '}${delta}%</b>` : ''}</span>
+        </div>
+      </div>
+      <div class="g-actions"><button class="icon" data-edit="${g.id}" title="Edit">✎</button><button class="icon del" data-del="${g.id}" title="Delete">🗑</button></div>
+    </div>
+    <div class="strip">${strip}</div>
+    ${g.weeklyTarget ? `<div class="g-weekly"><div class="top"><span>Weekly target</span><span><b>${g.weeklyCount}</b> / ${g.weeklyTarget}</span></div>${bar(Math.min(100, Math.round(g.weeklyCount*100/g.weeklyTarget)), g.weeklyCount >= g.weeklyTarget ? 'ok' : '')}</div>` : ''}
+    <div class="small muted" style="margin-top:12px">Tap a habit to check it in for today</div>
+    <div class="chips">${g.habits.length ? g.habits.map(h => `<button class="hchip ${h.doneToday?'done':''}" data-hid="${h.id}">${h.doneToday?'✓':'○'} ${esc(h.name)}<small>${h.days7}/7</small></button>`).join('')
+      : '<span class="muted small">No habits linked — edit this goal to add some.</span>'}</div>
+    ${showFocus ? `<div class="focus">💡 Focus on <b>${esc(g.focusHabit)}</b> — done ${g.focusDays}/7 days this week.</div>` : ''}
+    <div class="g-foot"><button class="btn ghost sm" data-ach="${g.id}">🎉 Mark achieved</button></div>
+  </div>`;
+}
+
+async function vGoals(){
+  await run(async () => {
+    const goals = await api('GET', `/api/goals?today=${today()}`);
+    const active = goals.filter(g => !g.achieved), done = goals.filter(g => g.achieved);
+    const withH = active.filter(g => g.totalCount > 0);
+    const avg = withH.length ? Math.round(withH.reduce((a, g) => a + g.weekPercent, 0) / withH.length) : 0;
+    const need = active.filter(g => g.status === 'needs-attention').length;
+    view(`
+      <div class="row"><h1>Goals</h1><button class="btn" id="add">+ New goal ${hint('newGoal')}</button></div>
+      ${active.length ? `<div class="grid3">
+        <div class="mini"><b>${active.length}</b><span>Active goals</span></div>
+        <div class="mini"><b>${avg}%</b><span>Avg. 7-day consistency</span></div>
+        <div class="mini ${need?'warn':''}"><b>${need}</b><span>Need attention</span></div></div>` : ''}
+      ${active.map(goalCard).join('')}
+      ${!goals.length ? `<div class="card empty" style="padding:30px 20px"><div style="font-size:34px">🎯</div>
+        <div style="font-size:17px;color:var(--text);margin:6px 0 4px"><b>Turn your habits into real goals</b></div>
+        <div class="small" style="max-width:420px;margin:0 auto 14px">A goal groups the habits that move you towards something. You'll see your 7-day consistency, streak, deadline and which habit needs attention.</div>
+        <div class="small" style="margin-bottom:8px">Start from an idea:</div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">${GOAL_IDEAS.map((x,i) => `<button class="btn ghost sm" data-idea="${i}">${esc(x[0])}</button>`).join('')}</div></div>` : ''}
+      ${done.length ? `<div class="card"><h2>Achieved 🎉</h2>${done.map(g => `
+        <div class="item"><div class="body"><div class="name"><b>${esc(g.name)}</b></div><div class="small muted">Achieved on ${esc(shortDate(g.achievedOn))}</div></div>
+          <button class="btn ghost sm" data-ach="${g.id}">Re-open</button><button class="icon del" data-del="${g.id}" title="Delete">🗑</button></div>`).join('')}</div>` : ''}`);
+    $('#add').onclick = () => run(() => goalForm(null));
+    document.querySelectorAll('[data-idea]').forEach(b => b.onclick = () => run(() => goalForm(null, GOAL_IDEAS[b.dataset.idea])));
+    document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => run(() => goalForm(goals.find(g => g.id == b.dataset.edit))));
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      const g = goals.find(x => x.id == b.dataset.del);
+      confirmDel(`goal "${g.name}" (your habits are kept)`, async () => { await api('DELETE', `/api/goals/${g.id}`); vGoals(); });
+    });
+    document.querySelectorAll('[data-ach]').forEach(b => b.onclick = () => run(async () => {
+      const g = await api('POST', `/api/goals/${b.dataset.ach}/achieve?today=${today()}`);
+      if (g.achieved) { playSound('success'); toast('Goal achieved — congratulations! 🎉'); }
+      vGoals();
+    }));
+    document.querySelectorAll('.hchip').forEach(b => b.onclick = () => run(async () => {
+      const r = await api('POST', `/api/habits/${b.dataset.hid}/toggle?date=${today()}`);
+      if (r.done) tick();
+      vGoals();
+    }));
+  });
+}
+
+/* ───────── health ───────── */
+const healthForm = (a, after) => form(a ? 'Edit activity' : 'New health activity', [
+  {name:'name', label:'Activity', value:a?.name, required:true, placeholder:'e.g. Drink 2L water'}
+], async v => { await api(a ? 'PUT' : 'POST', a ? `/api/health/${a.id}` : '/api/health', v); after(); });
+
+async function vHealth(){
+  await run(async () => {
+    const date = S.healthDate, isToday = date === today();
+    const list = await api('GET', `/api/health?date=${date}`);
+    view(`
+      <div class="row"><h1>Health</h1><button class="btn" id="add">+ Add activity ${hint('newActivity')}</button></div>
+      <div class="card">
+        <div class="row">
+          <div class="daytitle">${isToday?'<span class="todaybadge">Today</span>':''}${esc(nice(date))}</div>
+          <span class="tag ${list.length && list.every(a=>a.done) ? 'ok':''}">${list.filter(a=>a.done).length}/${list.length} done</span>
+        </div>
+        <div style="margin:12px 0 6px">${dateBar(date,'hl')}</div>
+        ${list.length ? list.map(a => `
+          <div class="item ${a.done?'done':''}">
+            <input type="checkbox" class="chk" data-id="${a.id}" ${a.done?'checked':''} aria-label="Complete ${esc(a.name)}">
+            <div class="body name">${esc(a.name)}</div>
+            <button class="icon" data-edit="${a.id}" title="Modify">✎</button>
+            <button class="icon del" data-del="${a.id}" title="Delete">🗑</button>
+          </div>`).join('') : '<div class="empty">No activities yet — try “10 min exercise” or “Sleep before 11 PM”.</div>'}
+      </div>
+      <div class="card" id="track">
+        <div class="row"><h2 style="margin:0">Tracking</h2><span class="tag" id="hall"></span></div>
+        <div class="range">
+          <label>From<input type="date" id="rf" value="${S.hRange.from}"></label>
+          <label>To<input type="date" id="rt" value="${S.hRange.to}"></label>
+          <div class="quick">
+            <button class="btn ghost sm" data-q="week">This week</button>
+            <button class="btn ghost sm" data-q="last">Last week</button>
+            <button class="btn ghost sm" data-q="month">This month</button>
+            <button class="btn ghost sm" data-q="30">Last 30 days</button>
+          </div>
+        </div>
+        <div id="hacts"></div>
+        <div class="chart-wrap short" style="margin-top:18px"><canvas id="hChart"></canvas></div>
+      </div>`);
+    $('#add').onclick = () => healthForm(null, vHealth);
+    wireDateBar('hl', date, d => { S.healthDate = d; vHealth(); });
+    document.querySelectorAll('.chk').forEach(c => c.onchange = () => run(async () => {
+      const r = await api('POST', `/api/health/${c.dataset.id}/toggle?date=${date}`);
+      if (r.done) tick();
+      vHealth();
+    }));
+    document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => healthForm(list.find(a => a.id == b.dataset.edit), vHealth));
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      const a = list.find(x => x.id == b.dataset.del);
+      confirmDel(`"${a.name}" and its history`, async () => { await api('DELETE', `/api/health/${a.id}`); vHealth(); });
+    });
+    const setRange = (f, t) => { S.hRange = {from:f, to:t}; $('#rf').value = f; $('#rt').value = t; drawTracking(); };
+    $('#rf').onchange = $('#rt').onchange = () => {
+      const f = $('#rf').value, t = $('#rt').value;
+      if (!f || !t) return;
+      if (f > t) return toast('"From" must be before "To"');
+      setRange(f, t);
+    };
+    document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+      const t = today(), mon = monday(t), q = b.dataset.q;
+      if (q === 'week') setRange(mon, addDays(mon, 6));
+      else if (q === 'last') setRange(addDays(mon, -7), addDays(mon, -1));
+      else if (q === 'month') { const d = new Date(); setRange(fmt(new Date(d.getFullYear(), d.getMonth(), 1)), fmt(new Date(d.getFullYear(), d.getMonth()+1, 0))); }
+      else setRange(addDays(t, -29), t);
+    });
+    drawTracking();
+  });
+}
+
+/* health tracking dashboard: defaults to this week, any date range allowed */
+async function drawTracking(){
+  await run(async () => {
+    const {from, to} = S.hRange;
+    const st = await api('GET', `/api/health/stats?from=${from}&to=${to}&today=${today()}`);
+    $('#hall').textContent = `${st.overallPercent}% overall`;
+    $('#hacts').innerHTML = st.activities.length ? st.activities.map(a => `
+      <div class="abar"><div class="top"><span>${esc(a.name)}</span><span class="muted">${a.doneDays}/${a.totalDays} days · <b style="color:var(--text)">${a.percent}%</b></span></div>${bar(a.percent,'ok')}</div>`).join('')
+      : '<div class="empty small">Add an activity to start tracking.</div>';
+    const short = st.days.length <= 7;
+    mkChart('hChart', {type:'bar',
+      data:{labels:st.days.map(d => short ? WD[(parse(d.date).getDay()+6)%7] : dm(d.date)),
+            datasets:[{data:st.days.map(d => d.total === 0 ? null : d.percent), backgroundColor:'#7fd1b3', borderRadius:5, borderSkipped:false}]},
+      options:baseOpts()});
+  });
+}
+
+/* ───────── to do (with reminders + "due friday / remind me tomorrow 6pm" parsing) ───────── */
+const fmtLocal = d => `${fmt(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtDT = s => new Date(s).toLocaleString(undefined, {weekday:'short', day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
+const MON3 = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'], WD3 = ['sun','mon','tue','wed','thu','fri','sat'];
+const MONRE = '(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*';
+const PATS = [
+  ['rel',  /in\s+(\d+)\s*(minutes?|mins?|hours?|hrs?|days?|weeks?)\b/y],
+  ['dat',  /day after tomorrow\b/y],
+  ['tom',  /(tomorrow|tmrw|tmr)\b/y],
+  ['tod',  /(today|tonight)\b/y],
+  ['nxw',  /next week\b/y],
+  ['wd',   /(?:next\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)\b/y],
+  ['iso',  /(\d{4})-(\d{2})-(\d{2})\b/y],
+  ['t12',  /(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/y],
+  ['t24',  /([01]?\d|2[0-3]):([0-5]\d)\b/y],
+  ['dmon', new RegExp('(\\d{1,2})(?:st|nd|rd|th)?\\s*' + MONRE + '(?:\\s*,?\\s*(\\d{4}))?\\b', 'y')],
+  ['mond', new RegExp(MONRE + '\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(\\d{4}))?\\b', 'y')],
+  ['dmy',  /(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?\b/y],
+  ['tw',   /(noon|midnight|morning|afternoon|evening|night)\b/y]
+];
+const FILLER = /(?:\s+|,|\b(?:on|at|by|for|the|of|this|and)\b)+/y;
+const midnight = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+function mkDate(y, m, d, explicitYear){
+  if (m < 0 || m > 11 || d < 1 || d > 31) return null;
+  const now = midnight(new Date()); let dt = new Date(y, m, d);
+  if (dt.getMonth() !== m) return null;
+  if (!explicitYear && dt < now) dt = new Date(y + 1, m, d);
+  return dt;
+}
+/* reads consecutive date/time tokens from the start of `seg` */
+function parsePhrase(seg){
+  const out = {}; let pos = 0, consumed = 0;
+  while (pos < seg.length) {
+    FILLER.lastIndex = pos; const f = FILLER.exec(seg); if (f) pos += f[0].length;
+    if (pos >= seg.length) break;
+    let hit = false;
+    for (const [k, re] of PATS) {
+      re.lastIndex = pos; const m = re.exec(seg); if (!m) continue;
+      const now = new Date(), today0 = midnight(now); let ok = true;
+      if (k === 'rel') { const n = +m[1], u = m[2][0]; out.rel = {ms: n * (u==='m' ? 60e3 : u==='h' ? 3600e3 : u==='d' ? 86400e3 : 604800e3)}; }
+      else if (k === 'dat') out.date = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate()+2);
+      else if (k === 'tom') out.date = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate()+1);
+      else if (k === 'tod') { out.date = today0; if (m[1] === 'tonight') out.tonight = true; }
+      else if (k === 'nxw') out.date = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate()+7);
+      else if (k === 'wd') { const wd = WD3.indexOf(m[1].slice(0,3)); let dd = (wd - today0.getDay() + 7) % 7; if (dd === 0) dd = 7;
+        out.date = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate()+dd); }
+      else if (k === 'iso') { out.date = mkDate(+m[1], +m[2]-1, +m[3], true); ok = !!out.date; }
+      else if (k === 't12') { let h = +m[1] % 12; if (m[3] === 'pm') h += 12; if (+m[1] > 12 || +m[1] < 1) ok = false; else out.time = {h, m:+(m[2]||0)}; }
+      else if (k === 't24') out.time = {h:+m[1], m:+m[2]};
+      else if (k === 'dmon') { const d = mkDate(m[3] ? +m[3] : today0.getFullYear(), MON3.indexOf(m[2]), +m[1], !!m[3]); ok = !!d; if (d) out.date = d; }
+      else if (k === 'mond') { const d = mkDate(m[3] ? +m[3] : today0.getFullYear(), MON3.indexOf(m[1]), +m[2], !!m[3]); ok = !!d; if (d) out.date = d; }
+      else if (k === 'dmy') { let y = m[3] ? +m[3] : today0.getFullYear(); if (y < 100) y += 2000; const d = mkDate(y, +m[2]-1, +m[1], !!m[3]); ok = !!d; if (d) out.date = d; }
+      else if (k === 'tw') out.time = {noon:{h:12,m:0}, midnight:{h:0,m:0}, morning:{h:9,m:0}, afternoon:{h:15,m:0}, evening:{h:18,m:0}, night:{h:21,m:0}}[m[1]];
+      if (!ok) continue;
+      pos = re.lastIndex; consumed = pos; hit = true; break;
+    }
+    if (!hit) break;
+  }
+  out.has = !!(out.date || out.time || out.rel); out.consumed = consumed;
+  return out;
+}
+function resolveWhen(type, p){
+  const now = new Date();
+  if (p.rel) { const d = new Date(now.getTime() + p.rel.ms); return type === 'due' ? {due:fmt(d)} : {remind:fmtLocal(d)}; }
+  let date = p.date ? new Date(p.date) : null, h = p.time?.h, mi = p.time?.m ?? 0;
+  if (type === 'due') return {due:fmt(date || midnight(now))};
+  if (h === undefined && p.tonight) { h = 20; mi = 0; }
+  if (!date) { date = midnight(now); if (h !== undefined) { const c = new Date(date); c.setHours(h, mi, 0, 0); if (c <= now) date.setDate(date.getDate()+1); } }
+  if (h === undefined) { h = 9; mi = 0; }
+  date.setHours(h, mi, 0, 0);
+  return {remind:fmtLocal(date)};
+}
+/* finds "due …" and "remind (me) …" in a task title; returns {due, remind, clean} or null */
+function parseWhen(text){
+  const kw = /\b(remind(?:er)?(?:\s+me)?|due)\b/gi, hits = []; let m;
+  while ((m = kw.exec(text))) hits.push({idx:m.index, len:m[0].length, type:/^due/i.test(m[0]) ? 'due' : 'remind'});
+  if (!hits.length) return null;
+  const res = {}, cuts = [];
+  hits.forEach((h, i) => {
+    const start = h.idx + h.len, end = i+1 < hits.length ? hits[i+1].idx : text.length, seg = text.slice(start, end);
+    let p = parsePhrase(seg);
+    if (p.has) { Object.assign(res, resolveWhen(h.type, p)); cuts.push([h.idx, start + p.consumed]); return; }
+    const trimmed = seg.replace(/\s+$/, ''), re = /\S+/g; let w;       // "remind me to call mom tomorrow 6pm"
+    while ((w = re.exec(trimmed))) {
+      const q = parsePhrase(trimmed.slice(w.index));
+      if (q.has && q.consumed >= trimmed.length - w.index) { Object.assign(res, resolveWhen(h.type, q)); cuts.push([h.idx, h.idx + h.len], [start + w.index, start + trimmed.length]); return; }
+    }
+  });
+  if (!res.due && !res.remind) return null;
+  let clean = text; cuts.sort((a, b) => b[0] - a[0]).forEach(([s, e]) => { clean = clean.slice(0, s) + ' ' + clean.slice(e); });
+  clean = clean.replace(/\s+/g, ' ').replace(/^\s*(to\s+)/i, '').replace(/^[\s,;:\-]+|[\s,;:\-]+$/g, '');
+  res.clean = clean || null;
+  return res;
+}
+
+const todoForm = (t, after) => form(t ? 'Edit task' : 'New task', [
+  {name:'title', label:'Title', value:t?.title, required:true, placeholder:'e.g. Pay bill, due friday, remind me tomorrow 6pm'},
+  {name:'notes', label:'Notes (optional)', type:'textarea', value:t?.notes},
+  {name:'dueDate', label:'Due date (optional)', type:'date', value:t?.dueDate},
+  {name:'remindAt', label:'Remind me (optional date & time)', type:'datetime-local', value:t?.remindAt ? t.remindAt.slice(0,16) : ''}
+], async v => {
+  const p = parseWhen(v.title), title = (p && p.clean) || v.title;
+  await api(t ? 'PUT' : 'POST', t ? `/api/todos/${t.id}` : '/api/todos', {title, notes:v.notes, dueDate:v.dueDate || null, remindAt:v.remindAt || null});
+  if (v.remindAt && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  after();
+}, 'Save', f => {
+  const ti = f.elements.title, hintEl = document.createElement('div');
+  hintEl.className = 'nlhint small'; ti.closest('label').after(hintEl);
+  const upd = () => {
+    const p = parseWhen(ti.value); if (!p) { hintEl.textContent = ''; return; }
+    const bits = [];
+    if (p.due) { f.elements.dueDate.value = p.due; bits.push('Due ' + shortDate(p.due)); }
+    if (p.remind) { f.elements.remindAt.value = p.remind; bits.push('Reminder ' + fmtDT(p.remind)); }
+    hintEl.textContent = '✨ ' + bits.join(' · ') + ' — filled in below' + (p.clean ? ' (the date words are removed from the title when you save)' : '');
+  };
+  ti.addEventListener('input', upd);
+});
+
+async function vTodo(){
+  await run(async () => {
+    const L = await api('GET', `/api/todos?today=${today()}`);
+    const all = [...L.recommended, ...L.open, ...L.completed];
+    const due = t => t.dueDate ? `<span class="tag ${t.dueDate < today() && !t.completed ? 'late':''}">${t.dueDate === today() ? 'Due today' : 'Due ' + dm(t.dueDate)}</span>` : '';
+    const rem = t => t.remindAt ? `<span class="tag ok" title="Reminder">🔔 ${esc(fmtDT(t.remindAt))}</span>` : '';
+    const row = (t, rec) => `
+      <div class="item ${t.completed?'done':''}">
+        <input type="checkbox" class="chk" data-id="${t.id}" ${t.completed?'checked':''} aria-label="Complete ${esc(t.title)}">
+        <div class="body"><div class="name">${esc(t.title)}${due(t)}${t.completed ? '' : rem(t)}</div>${t.notes?`<div class="small muted">${esc(t.notes)}</div>`:''}
+          ${rec?`<div style="margin-top:6px"><button class="btn sm" data-resched="${t.id}">Reschedule</button> <button class="btn ghost sm" data-ign="${t.id}">Ignore</button></div>`:''}</div>
+        <button class="icon" data-edit="${t.id}" title="Edit">✎</button>
+        <button class="icon del" data-del="${t.id}" title="Delete">🗑</button>
+      </div>`;
+    view(`
+      <div class="row"><h1>To Do</h1><button class="btn" id="add">+ New task ${hint('newTask')}</button></div>
+      ${L.recommended.length ? `<div class="card" style="border-color:#e4dcfa;background:#faf9ff"><h2>Recommended</h2><div class="small muted" style="margin-bottom:6px">Not finished earlier — complete, reschedule or ignore.</div>${L.recommended.map(t=>row(t,true)).join('')}</div>` : ''}
+      <div class="card"><h2>Tasks</h2>${L.open.length ? L.open.map(t=>row(t,false)).join('') : '<div class="empty">Nothing to do. Enjoy it! 🎉</div>'}</div>
+      ${L.completed.length ? `<div class="card"><h2>Completed</h2>${L.completed.map(t=>row(t,false)).join('')}</div>` : ''}
+      <p class="small muted" style="text-align:center;margin-top:18px">Tip: type <i>“Call mom, remind me tomorrow 6pm”</i> or <i>“Pay rent due 5 jan”</i> in the title — the date and reminder fill in by themselves.${getKeys().newTask ? '' : ' You can also set a shortcut key for “New task” in Settings.'}</p>`);
+    $('#add').onclick = () => todoForm(null, vTodo);
+    document.querySelectorAll('.chk').forEach(c => c.onchange = () => run(async () => {
+      const r = await api('POST', `/api/todos/${c.dataset.id}/toggle`);
+      if (r.done) tick();
+      vTodo();
+    }));
+    document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => todoForm(all.find(t => t.id == b.dataset.edit), vTodo));
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      const t = all.find(x => x.id == b.dataset.del);
+      confirmDel(`"${t.title}"`, async () => { await api('DELETE', `/api/todos/${t.id}`); vTodo(); });
+    });
+    document.querySelectorAll('[data-ign]').forEach(b => b.onclick = () => run(async () => { await api('POST', `/api/todos/${b.dataset.ign}/ignore?today=${today()}`); vTodo(); }));
+    document.querySelectorAll('[data-resched]').forEach(b => b.onclick = () => form('Reschedule', [
+      {name:'dueDate', label:'New date', type:'date', value:addDays(today(),1), min:today(), required:true}
+    ], async v => { await api('POST', `/api/todos/${b.dataset.resched}/reschedule`, {dueDate:v.dueDate}); vTodo(); }));
+  });
+}
+
+/* reminders: checked every 30s; each reminder is delivered once (in-app card + sound + browser notification) */
+async function checkReminders(){
+  if (!S.user) return;
+  try {
+    const n = new Date(), q = `${fmt(n)}T${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`;
+    const list = await api('POST', `/api/todos/reminders/check?now=${q}`);
+    list.forEach(showReminder);
+  } catch {}
+}
+function showReminder(t){
+  if (curSound() !== 'off') playSound('bell');
+  if ('Notification' in window && Notification.permission === 'granted') { try { new Notification('🔔 Reminder', {body:t.title}); } catch {} }
+  const el = document.createElement('div'); el.className = 'rem-card';
+  el.innerHTML = `<div class="rt">🔔 Reminder</div><div class="rn">${esc(t.title)}</div>${t.notes ? `<div class="small muted">${esc(t.notes)}</div>` : ''}
+    <div class="ra"><button class="btn sm" data-a="done">Done</button><button class="btn ghost sm" data-a="snooze">Snooze 10 min</button><button class="btn ghost sm" data-a="open">Open</button><button class="icon" data-a="x" title="Dismiss">✕</button></div>`;
+  el.querySelector('[data-a=done]').onclick = () => run(async () => { await api('POST', `/api/todos/${t.id}/toggle`); tick(); el.remove(); if (S.tab === 'todo') vTodo(); });
+  el.querySelector('[data-a=snooze]').onclick = () => run(async () => {
+    const d = new Date(Date.now() + 10*60000);
+    await api('PUT', `/api/todos/${t.id}`, {title:t.title, notes:t.notes, dueDate:t.dueDate, remindAt:fmtLocal(d)}); el.remove(); toast('Snoozed for 10 minutes'); if (S.tab === 'todo') vTodo();
+  });
+  el.querySelector('[data-a=open]').onclick = () => { el.remove(); go('todo'); };
+  el.querySelector('[data-a=x]').onclick = () => el.remove();
+  $('#reminders').appendChild(el);
+}
+setInterval(checkReminders, 30000);
+
+/* ───────── diary (notepad-style, autosave) ───────── */
+const diary = { date:null, content:'', dirty:false, timer:null, items:[] };
+const words = t => { const x = t.trim(); return x ? x.split(/\s+/).length : 0; };
+const clock = () => new Date().toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
+
+function dStatus(msg, bad){ const e = $('#dstatus'); if (e) { e.textContent = msg; e.className = bad ? 'bad' : ''; } }
+function renderDList(){
+  const el = $('#dlist'); if (!el) return;
+  const t = today();
+  const hasToday = diary.items.some(i => i.date === t);
+  el.innerHTML = (hasToday ? '' : `<button class="dli ${diary.date===t?'sel':''}" data-date="${t}"><div class="d">✎ Today</div><div class="p">Start writing…</div></button>`)
+    + (diary.items.length ? diary.items.map(i => `
+      <button class="dli ${i.date===diary.date?'sel':''}" data-date="${i.date}">
+        <div class="d">${esc(parse(i.date).toLocaleDateString(undefined,{weekday:'short', day:'numeric', month:'short', year:'numeric'}))}${i.date===t?' · Today':''}</div>
+        <div class="p">${esc(i.preview)}</div></button>`).join('') : '<div class="small muted" style="padding:8px">No entries yet.</div>');
+  el.querySelectorAll('.dli').forEach(b => b.onclick = () => openDiaryDate(b.dataset.date));
+}
+function upsertItem(date, content){
+  diary.items = diary.items.filter(i => i.date !== date);
+  const flat = content.replace(/\s+/g, ' ').trim();
+  if (flat) diary.items.push({date, preview: flat.length > 90 ? flat.slice(0,90) + '…' : flat, words: words(flat)});
+  diary.items.sort((a,b) => b.date.localeCompare(a.date));
+  renderDList();
+}
+async function flushDiary(){
+  clearTimeout(diary.timer);
+  if (!diary.dirty) return;
+  const date = diary.date, content = diary.content;
+  diary.dirty = false; dStatus('Saving…');
+  try {
+    await api('PUT', `/api/diary?date=${date}`, {content});
+    upsertItem(date, content); dStatus(`Saved · ${clock()}`);
+  } catch(e){ diary.dirty = true; dStatus('Not saved — ' + e.message, true); }
+}
+async function openDiaryDate(d){ await flushDiary(); S.diaryDate = d; vDiary(); }
+window.addEventListener('beforeunload', () => {
+  if (diary.dirty) fetch(`/api/diary?date=${diary.date}`, {method:'PUT', keepalive:true, headers:{'Content-Type':'application/json'}, body:JSON.stringify({content:diary.content})});
+});
+
+/* blurred "locked" screen — nothing real is loaded until the password is verified by the server */
+function showDiaryLock(){
+  const fake = 'Dear diary, today I wrote about the things that matter most to me, the plans I am making and the people I care about. '.repeat(6);
+  view(`
+    <div class="row"><h1>Diary</h1><span class="small muted">🔒 Locked</span></div>
+    <div class="lockwrap">
+      <section class="paper blurred"><div class="p-top"><div><div class="p-wd">Private</div><div class="p-date">Your diary</div></div></div>
+        <div class="fake">${fake}</div></section>
+      <div class="lockcard">
+        <div class="lockico">🔒</div><h2>Your diary is locked</h2>
+        <div class="small muted" style="margin-bottom:12px">Enter your account password to continue.</div>
+        <input type="password" id="dpw" placeholder="Password" autocomplete="current-password">
+        <div class="err" id="dperr"></div>
+        <button class="btn" id="dunlock" style="width:100%">Unlock</button>
+      </div>
+    </div>`);
+  const go_ = async () => {
+    const pw = $('#dpw').value; if (!pw) return;
+    try { await api('POST', '/api/diary/unlock', {password:pw}); vDiary(); }
+    catch (e) { $('#dperr').textContent = e.message; $('#dpw').select(); }
+  };
+  $('#dunlock').onclick = go_;
+  $('#dpw').onkeydown = e => { if (e.key === 'Enter') go_(); };
+  $('#dpw').focus();
+}
+
+async function vDiary(){
+  await run(async () => {
+    const lock = await api('GET', '/api/diary/lock');
+    if (!lock.unlocked) return showDiaryLock();
+    const date = S.diaryDate, isToday = date === today();
+    const [entry, items] = await Promise.all([api('GET', `/api/diary?date=${date}`), api('GET', '/api/diary/list')]);
+    Object.assign(diary, {date, content:entry.content, dirty:false, items});
+    const d = parse(date);
+    view(`
+      <div class="row"><h1>Diary</h1>
+        <span class="small muted">${lock.enabled ? '🔒 Protected by your password' : '✍️ Autosaves as you write'}
+          ${lock.enabled ? '<button class="btn ghost sm" id="dlockbtn" style="margin-left:8px">Lock now</button>' : ''}</span></div>
+      <div class="diary">
+        <section class="paper">
+          <div class="p-top">
+            <div><div class="p-wd">${d.toLocaleDateString(undefined,{weekday:'long'})}${isToday?' · Today':''}</div>
+                 <div class="p-date">${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}</div></div>
+            ${dateBar(date,'dd')}
+          </div>
+          <textarea id="dtext" placeholder="Dear diary…" spellcheck="true"></textarea>
+          <div class="p-foot"><span id="dwords"></span><span id="dstatus"></span></div>
+        </section>
+        <aside class="dside"><div class="row"><strong>Previous entries</strong><span class="small muted">${items.length}</span></div><div class="dlist" id="dlist"></div></aside>
+      </div>`);
+    const ta = $('#dtext');
+    ta.value = entry.content;
+    $('#dwords').textContent = `${words(entry.content)} words`;
+    dStatus(entry.content ? 'Saved' : '');
+    ta.oninput = () => {
+      diary.content = ta.value; diary.dirty = true;
+      $('#dwords').textContent = `${words(ta.value)} words`; dStatus('Writing…');
+      clearTimeout(diary.timer); diary.timer = setTimeout(flushDiary, 800);
+    };
+    ta.onblur = flushDiary;
+    wireDateBar('dd', date, openDiaryDate);
+    renderDList();
+    const lb = $('#dlockbtn');
+    if (lb) lb.onclick = () => run(async () => { await flushDiary(); await api('POST', '/api/diary/relock'); vDiary(); });
+    if (isToday || entry.content) ta.focus({preventScroll:true});
+  });
+}
+
+/* ───────── settings ───────── */
+async function vSettings(){
+  let lock = {enabled:false}; try { lock = await api('GET', '/api/diary/lock'); } catch {}
+  const cs = curSound(), keys = getKeys();
+  view(`
+    <h1>Settings</h1>
+    <div class="card">
+      <div class="row"><div><strong>Signed in as</strong><div class="muted">${esc(S.user.username)}</div></div><button class="btn ghost" id="out">Sign out</button></div>
+    </div>
+    <div class="card">
+      <h2 style="margin-bottom:2px">Privacy</h2>
+      <label class="row" style="cursor:pointer;flex-wrap:nowrap;margin-top:8px">
+        <span><strong>Lock the diary with my password</strong>
+          <div class="small muted">The diary stays blurred until you enter your account password — every time you open it or come back from another screen.</div></span>
+        <span class="switch"><input type="checkbox" id="dlock" ${lock.enabled ? 'checked' : ''}><i></i></span>
+      </label>
+    </div>
+    <div class="card">
+      <h2 style="margin-bottom:2px">Completion sound</h2>
+      <div class="small muted" style="margin-bottom:8px">Played when you complete a habit, activity or task. Pick one to hear it.</div>
+      ${Object.entries(SOUNDS).map(([k,[name]]) => `
+        <label class="sopt ${k===cs?'sel':''}"><input type="radio" name="snd" value="${k}" ${k===cs?'checked':''}><span>${esc(name)}</span>
+          ${k==='off'?'':`<button type="button" class="icon" data-play="${k}" title="Preview">▶</button>`}</label>`).join('')}
+    </div>
+    <div class="card">
+      <h2 style="margin-bottom:2px">Keyboard shortcuts</h2>
+      <div class="small muted" style="margin-bottom:6px">Press the key anywhere (when you are not typing) to jump straight in. Use a single letter, number or symbol.</div>
+      ${Object.entries(ACTIONS).map(([k,a]) => `
+        <div class="krow"><span class="l">${esc(a.label)}</span>
+          ${keys[k] ? `<span class="keycap">${esc(keys[k].toUpperCase())}</span>` : '<span class="muted small">not set</span>'}
+          <button class="btn ghost sm" data-set="${k}">${keys[k] ? 'Change' : 'Set key'}</button>
+          ${keys[k] ? `<button class="icon" data-clear="${k}" title="Clear">✕</button>` : ''}
+        </div>`).join('')}
+    </div>`);
+  $('#out').onclick = () => run(async () => { await flushDiary(); await api('POST', '/api/auth/logout'); showAuth(); });
+  $('#dlock').onchange = e => {
+    const want = e.target.checked; e.target.checked = !want;
+    form(want ? 'Turn on diary lock' : 'Turn off diary lock',
+      [{name:'password', label:'Confirm your account password', type:'password', required:true}],
+      async v => { await api('PUT', '/api/diary/lock-setting', {enabled:want, password:v.password}); toast(want ? 'Diary lock is on 🔒' : 'Diary lock is off'); vSettings(); },
+      want ? 'Turn on' : 'Turn off');
+  };
+  document.querySelectorAll('input[name=snd]').forEach(r => r.onchange = () => { localStorage.setItem('soundName', r.value); playSound(r.value); vSettings(); });
+  document.querySelectorAll('[data-play]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); playSound(b.dataset.play); });
+  document.querySelectorAll('[data-clear]').forEach(b => b.onclick = () => { setKey(b.dataset.clear, ''); vSettings(); });
+  document.querySelectorAll('[data-set]').forEach(b => b.onclick = () => captureKey(b.dataset.set, b));
+}
+
+function captureKey(action, btn){
+  capturing = true; btn.textContent = 'Press a key… (Esc to cancel)';
+  const onKey = e => {
+    if (['Shift','Control','Alt','Meta'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation();
+    document.removeEventListener('keydown', onKey, true); capturing = false;
+    if (e.key === 'Escape') return vSettings();
+    if (e.key.length !== 1 || e.key === ' ') { toast('Use a single letter, number or symbol key'); return vSettings(); }
+    const k = e.key.toLowerCase(), keys = getKeys();
+    const clash = Object.keys(keys).find(a => a !== action && keys[a] === k);
+    if (clash) { toast(`"${k.toUpperCase()}" is already used for “${ACTIONS[clash].label}”`); return vSettings(); }
+    setKey(action, k); toast(`${ACTIONS[action].label}: press ${k.toUpperCase()}`); vSettings();
+  };
+  document.addEventListener('keydown', onKey, true);
+}
+
+/* ───────── boot ───────── */
+(async () => {
+  try { enter(await api('GET', '/api/auth/me')); }
+  catch { showAuth(); }
+})();
+</script>
+</body>
+</html>
